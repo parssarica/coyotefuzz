@@ -1,0 +1,70 @@
+#include "sds.h"
+#define VERSION "1.0"
+#define MUTATION_COUNT 28
+#define MUTATION_BITFLIP 0
+#define MUTATION_BITFLIP_MULTI 1
+#define MUTATION_BINARIZE 2
+#define MUTATION_BINARIZE_MULTI 3
+#define MUTATION_BYTEOVERWRITE 4
+#define MUTATION_BYTEOVERWRITE_MULTI 5
+#define MUTATION_REMOVEBYTE 6
+#define MUTATION_REMOVEBYTE_MULTI 7
+#define MUTATION_DUPLICATEBYTE 8
+#define MUTATION_DUPLICATEBYTE_MULTI 9
+#define MUTATION_SWAPBYTE 10
+#define MUTATION_SWAPBYTE_MULTI 11
+#define MUTATION_INCREMENT 12
+#define MUTATION_INCREMENT_MULTI 13
+#define MUTATION_DECREMENT 14
+#define MUTATION_DECREMENT_MULTI 15
+#define MUTATION_BOUNDARY 16
+#define MUTATION_SIGN 17
+#define MUTATION_REPEAT 18
+#define MUTATION_REPEAT_MULTI 19
+#define MUTATION_CASE 20
+#define MUTATION_CASE_MULTI 21
+#define MUTATION_CORRUPTION 22
+#define MUTATION_REORDER_SECTION 23
+#define MUTATION_REMOVE_SECTION 24
+#define MUTATION_DUPLICATE_SECTION 25
+#define MUTATION_THOUSANDIZE_BYTE 26
+#define MUTATION_THOUSANDIZE_SUBSTRING 27
+
+extern sds fuzz_string_mutant;
+
+int mut_bitflip(char, int);
+void mut_bitflip_multi(int **, int, int);
+char mut_binarize(int);
+void mut_binarize_multi(int **, int);
+char mut_byteoverwrite();
+void mut_byteoverwrite_multi(int **, int);
+void mut_removebyte(int);
+void mut_removebyte_multi(int **, int);
+void mut_duplicatebyte(int);
+void mut_duplicatebyte_multi(int **, int);
+void mut_swapbyte(int **);
+void mut_swapbyte_multi(int **, int);
+char mut_increment(char);
+void mut_increment_multi(int **, int);
+char mut_decrement(char);
+void mut_decrement_multi(int **, int);
+void mut_boundary(int *);
+void mut_sign(int *);
+void mut_repeat(int *);
+void mut_repeat_multi(int *, int);
+void mut_case(int *);
+void mut_case_multi(int *, int);
+void mut_corruption(int *);
+void mut_reorder_section(int *, char);
+void mut_remove_section(int *, char);
+void mut_duplicate_section(int *, char);
+void mut_thousandize_byte(int *);
+void mut_thousandize_substring(int *);
+void version();
+int main(int, char **);
+void remove_byte(sds *, int);
+void duplicate_byte(sds *, int);
+void logo();
+void help();
+char *extract_int(char *);
+char section_seperator(int *);
