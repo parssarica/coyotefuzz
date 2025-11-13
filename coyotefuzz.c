@@ -314,8 +314,19 @@ int main(int argc, char *argv[])
         {
             char_index[0] = random() % sdslen(fuzz_string_mutant);
             char_index[1] =
-                random() % (sdslen(fuzz_string_mutant) - char_index[0]);
+                random() % (sdslen(fuzz_string_mutant) - char_index[0]) +
+                char_index[0];
             mut_thousandize_substring(char_index);
+        }
+        else if (i == MUTATION_INSERT_BYTE)
+        {
+            char_index[0] = random() % sdslen(fuzz_string_mutant);
+            mut_insert_byte(char_index);
+        }
+        else if (i == MUTATION_INSERT_BYTE_MULTI)
+        {
+            mut_insert_byte_multi(char_index,
+                                  random() % (int)sdslen(fuzz_string_mutant));
         }
         write(1, fuzz_string_mutant, sdslen(fuzz_string_mutant));
         if ((int)sdslen(fuzz_string_mutant) > size)

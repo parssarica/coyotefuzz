@@ -662,3 +662,50 @@ void mut_thousandize_substring(int *char_indexes)
     sdsfree(newstring);
     free(byte_str);
 }
+
+void mut_insert_byte(int *char_indexes)
+{
+    char byte_str[1];
+    sds newstring = sdsempty();
+    int i = random() % 4;
+    if (i == 3)
+    {
+        byte_str[0] = mut_binarize(random() % 255);
+    }
+    else
+    {
+        if (i == 0)
+        {
+            byte_str[0] = (char)0;
+        }
+        else if (i == 1)
+        {
+            byte_str[0] = (char)127;
+        }
+        else if (i == 2)
+        {
+            byte_str[0] = (char)255;
+        }
+    }
+    newstring = sdscatlen(newstring, fuzz_string_mutant, char_indexes[0] + 1);
+    newstring = sdscatlen(newstring, byte_str, 1);
+    for (i = char_indexes[0] + 2; i < (int)sdslen(fuzz_string_mutant); i++)
+    {
+        byte_str[0] = fuzz_string_mutant[i];
+        newstring = sdscatlen(newstring, byte_str, 1);
+    }
+    // newstring = sdscatlen(newstring, newstring + char_indexes[0] + 1,
+    //                       sdslen(newstring) - char_indexes[0] - 1);
+    fuzz_string_mutant =
+        sdscpylen(fuzz_string_mutant, newstring, sdslen(newstring));
+    sdsfree(newstring);
+}
+
+void mut_insert_byte_multi(int *char_indexes, int count)
+{
+    for (int i = 0; i < count; i++)
+    {
+        char_indexes[0] = random() % sdslen(fuzz_string_mutant);
+        mut_insert_byte(char_indexes);
+    }
+}
