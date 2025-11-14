@@ -328,6 +328,15 @@ int main(int argc, char *argv[])
             mut_insert_byte_multi(char_index,
                                   random() % (int)sdslen(fuzz_string_mutant));
         }
+        else if (i == MUTATION_CHANGE_DELIMITER)
+        {
+            mut_change_delimiter(char_index, section_seperator(char_index));
+        }
+        else if (i == MUTATION_CHANGE_SINGLE_DELIMITER)
+        {
+            mut_change_single_delimiter(char_index,
+                                        section_seperator(char_index));
+        }
         write(1, fuzz_string_mutant, sdslen(fuzz_string_mutant));
         if ((int)sdslen(fuzz_string_mutant) > size)
         {

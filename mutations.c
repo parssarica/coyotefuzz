@@ -691,3 +691,107 @@ void mut_insert_byte_multi(int *char_indexes, int count)
         mut_insert_byte(char_indexes);
     }
 }
+
+void mut_change_delimiter(int *char_indexes, char delimiter)
+{
+    char **contents;
+    char *delims_available = " ,;\n\t\x00\x7f\xff|(){}[]\\/*-+";
+    char delim[1];
+    int *length = malloc(sizeof(int) * char_indexes[0]);
+    int i;
+    int j = 0;
+    int k = 0;
+    int l = 0;
+    sds newstring = sdsempty();
+    for (i = 2; i <= (2 * char_indexes[0]); i += 2)
+    {
+        length[j++] = char_indexes[i];
+    }
+
+    delim[0] = delimiter;
+
+    contents = malloc(sizeof(char **) * char_indexes[0]);
+    k = 1;
+    for (i = 0; i < char_indexes[0]; i++)
+    {
+        contents[i] = malloc(length[i]);
+        l = 0;
+        for (j = char_indexes[k]; j < char_indexes[k] + length[i]; j++)
+        {
+            contents[i][l++] = fuzz_string_mutant[j];
+        }
+        k += 2;
+    }
+
+    for (i = 0; i < char_indexes[0]; i++)
+    {
+        newstring = sdscatlen(newstring, contents[i], length[i]);
+        if (i + 1 != char_indexes[0])
+        {
+            delim[0] = delims_available[random() % 20];
+            newstring = sdscatlen(newstring, delim, 1);
+        }
+    }
+
+    fuzz_string_mutant =
+        sdscpylen(fuzz_string_mutant, newstring, sdslen(newstring));
+    for (i = 0; i < char_indexes[0]; i++)
+    {
+        free(contents[i]);
+    }
+    free(contents);
+    free(length);
+    sdsfree(newstring);
+}
+
+void mut_change_single_delimiter(int *char_indexes, char delimiter)
+{
+    char **contents;
+    char *delims_available = " ,;\n\t\x00\x7f\xff|(){}[]\\/*-+";
+    char delim[1];
+    int *length = malloc(sizeof(int) * char_indexes[0]);
+    int i;
+    int j = 0;
+    int k = 0;
+    int l = 0;
+    sds newstring = sdsempty();
+    for (i = 2; i <= (2 * char_indexes[0]); i += 2)
+    {
+        length[j++] = char_indexes[i];
+    }
+
+    delim[0] = delimiter;
+
+    contents = malloc(sizeof(char **) * char_indexes[0]);
+    k = 1;
+    for (i = 0; i < char_indexes[0]; i++)
+    {
+        contents[i] = malloc(length[i]);
+        l = 0;
+        for (j = char_indexes[k]; j < char_indexes[k] + length[i]; j++)
+        {
+            contents[i][l++] = fuzz_string_mutant[j];
+        }
+        k += 2;
+    }
+
+    delim[0] = delims_available[random() % 20];
+    for (i = 0; i < char_indexes[0]; i++)
+    {
+        newstring = sdscatlen(newstring, contents[i], length[i]);
+        if (i + 1 != char_indexes[0])
+        {
+            newstring = sdscatlen(newstring, delim, 1);
+        }
+    }
+
+    fuzz_string_mutant =
+        sdscpylen(fuzz_string_mutant, newstring, sdslen(newstring));
+    for (i = 0; i < char_indexes[0]; i++)
+    {
+        free(contents[i]);
+    }
+    free(contents);
+    free(length);
+    sdsfree(newstring);
+}

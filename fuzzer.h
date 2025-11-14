@@ -1,6 +1,6 @@
 #include "sds.h"
 #define VERSION "1.0"
-#define MUTATION_COUNT 30
+#define MUTATION_COUNT 32
 #define MUTATION_BITFLIP 0
 #define MUTATION_BITFLIP_MULTI 1
 #define MUTATION_BINARIZE 2
@@ -31,6 +31,8 @@
 #define MUTATION_THOUSANDIZE_SUBSTRING 27
 #define MUTATION_INSERT_BYTE 28
 #define MUTATION_INSERT_BYTE_MULTI 29
+#define MUTATION_CHANGE_DELIMITER 30
+#define MUTATION_CHANGE_SINGLE_DELIMITER 31
 
 extern sds fuzz_string_mutant;
 
@@ -64,6 +66,8 @@ void mut_thousandize_byte(int *);
 void mut_thousandize_substring(int *);
 void mut_insert_byte(int *);
 void mut_insert_byte_multi(int *, int);
+void mut_change_delimiter(int *, char);
+void mut_change_single_delimiter(int *, char);
 void version();
 int main(int, char **);
 void remove_byte(sds *, int);
