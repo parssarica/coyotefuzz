@@ -74,5 +74,6 @@ void remove_byte(sds *, int);
 void duplicate_byte(sds *, int);
 void logo();
 void help();
+void help_mutations();
 char *extract_int(char *);
 char section_seperator(int *);

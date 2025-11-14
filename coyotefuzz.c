@@ -15,29 +15,39 @@ int main(int argc, char *argv[])
 
     struct option long_options[] = {{"help", no_argument, NULL, 'h'},
                                     {"version", no_argument, NULL, 'V'},
+                                    {"help-mutations", no_argument, NULL, 0},
                                     {"string", required_argument, NULL, 's'},
                                     {"file", required_argument, NULL, 'f'},
                                     {"seed", required_argument, NULL, 0},
                                     {"number", required_argument, NULL, 'n'},
+                                    {"mutations", required_argument, NULL, 'm'},
+                                    {"output", required_argument, NULL, 'o'},
+                                    {"delay", required_argument, NULL, 'd'},
                                     {"strip", no_argument, NULL, 0},
                                     {NULL, 0, NULL, 0}};
 
     sds fuzz_string = sdsempty();
     fuzz_string_mutant = sdsempty();
+    sds mutations_str = sdsempty();
+    sds outputfile = sdsempty();
+    sds *tokens;
     int seed = -1;
     int number = 1;
     int i = 0;
     int j = 0;
     int k = 0;
+    int delay = 0;
+    int mutation_available = 0;
     int strip = 0;
     int *char_index = NULL;
+    int *mutations = NULL;
     int max_len = -1;
     char *buf = NULL;
     char *extract_int_tmp = NULL;
     long size;
     FILE *fptr = NULL;
 
-    while ((opt = getopt_long(argc, argv, "hVs:n:f:", long_options,
+    while ((opt = getopt_long(argc, argv, "hVs:n:f:m:o:d:", long_options,
                               &option_index)) != -1)
     {
         switch (opt)
@@ -78,6 +88,24 @@ int main(int argc, char *argv[])
             free(buf);
             fclose(fptr);
             break;
+        case 'm':
+            mutations_str = sdscpy(mutations_str, optarg);
+            tokens =
+                sdssplitlen(mutations_str, sdslen(mutations_str), ",", 1, &i);
+            mutations = malloc(sizeof(int) * i);
+            for (j = 0; j < i; j++)
+            {
+                mutations[j] = atoi(tokens[j]) - 1;
+            }
+            mutation_available = i;
+            sdsfreesplitres(tokens, mutation_available);
+            break;
+        case 'o':
+            outputfile = sdscpy(outputfile, optarg);
+            break;
+        case 'd':
+            delay = atoi(optarg) * 1000;
+            break;
         case 0:
             if (strcmp(long_options[option_index].name, "help") == 0)
             {
@@ -87,6 +115,12 @@ int main(int argc, char *argv[])
             else if (strcmp(long_options[option_index].name, "version") == 0)
             {
                 version();
+                return 0;
+            }
+            else if (strcmp(long_options[option_index].name,
+                            "help-mutations") == 0)
+            {
+                help_mutations();
                 return 0;
             }
             else if (strcmp(long_options[option_index].name, "string") == 0)
@@ -106,6 +140,27 @@ int main(int argc, char *argv[])
             else if (strcmp(long_options[option_index].name, "strip") == 0)
             {
                 strip = 1;
+            }
+            else if (strcmp(long_options[option_index].name, "mutations") == 0)
+            {
+                mutations_str = sdscpy(mutations_str, optarg);
+                tokens = sdssplitlen(mutations_str, sdslen(mutations_str), ",",
+                                     1, &i);
+                mutations = malloc(sizeof(int) * i);
+                for (j = 0; j < i; j++)
+                {
+                    mutations[j] = atoi(tokens[j]) - 1;
+                }
+                mutation_available = i;
+                sdsfreesplitres(tokens, mutation_available);
+            }
+            else if (strcmp(long_options[option_index].name, "strip") == 0)
+            {
+                outputfile = sdscpy(outputfile, optarg);
+            }
+            else if (strcmp(long_options[option_index].name, "delay") == 0)
+            {
+                delay = atoi(optarg) * 1000;
             }
             // long_options[option_index].name -> Long argument name
         }
@@ -131,12 +186,26 @@ int main(int argc, char *argv[])
     else
         srandom(seed);
 
+    if (mutations == NULL)
+    {
+        mutations = malloc(sizeof(int) * MUTATION_COUNT);
+        mutation_available = MUTATION_COUNT;
+        for (i = 0; i < MUTATION_COUNT; i++)
+        {
+            mutations[i] = i;
+        }
+    }
+
     char_index = malloc((int)sizeof(int) * sdslen(fuzz_string));
     max_len = sdslen(fuzz_string);
+    if (strcmp(outputfile, "") != 0)
+    {
+        fptr = fopen(outputfile, "wb");
+    }
     for (j = 0; j < number; j++)
     {
         fuzz_string_mutant = sdscpylen(fuzz_string_mutant, fuzz_string, size);
-        i = random() % MUTATION_COUNT;
+        i = mutations[random() % mutation_available];
         memset(char_index, 0, max_len);
         if (i == MUTATION_BITFLIP)
         {
@@ -156,7 +225,8 @@ int main(int argc, char *argv[])
         else if (i == MUTATION_BINARIZE)
         {
             char_index[0] = random() % sdslen(fuzz_string_mutant);
-            fuzz_string_mutant[char_index[0]] = mut_binarize(char_index[0]);
+            fuzz_string_mutant[char_index[0]] =
+                mut_binarize(fuzz_string_mutant[char_index[0]]);
         }
         else if (i == MUTATION_BINARIZE_MULTI)
         {
@@ -337,17 +407,29 @@ int main(int argc, char *argv[])
             mut_change_single_delimiter(char_index,
                                         section_seperator(char_index));
         }
-        write(1, fuzz_string_mutant, sdslen(fuzz_string_mutant));
+        write(1 + 2 * (strcmp(outputfile, "") != 0), fuzz_string_mutant,
+              sdslen(fuzz_string_mutant));
         if ((int)sdslen(fuzz_string_mutant) > size)
         {
             char_index = realloc(
                 char_index, (int)sizeof(int) * (int)sdslen(fuzz_string_mutant));
             max_len = (int)sizeof(int) * (int)sdslen(fuzz_string_mutant);
         }
+        if (delay != 0)
+        {
+            usleep(delay);
+        }
     }
 
+    if (strcmp(outputfile, "") != 0)
+    {
+        fclose(fptr);
+    }
     sdsfree(fuzz_string);
     sdsfree(fuzz_string_mutant);
+    sdsfree(mutations_str);
+    sdsfree(outputfile);
     free(char_index);
+    free(mutations);
     return 0;
 }

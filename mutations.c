@@ -16,14 +16,13 @@ void mut_bitflip_multi(int **char_indexes, int bit, int char_count)
 
 char mut_binarize(int byte)
 {
-    int word = fuzz_string_mutant[byte];
-    word += random() % 255;
-    while (word >= 32 && word <= 126)
+    byte += random() % 255;
+    while (byte >= 32 && byte <= 126)
     {
-        word -= 32;
+        byte -= 32;
     }
 
-    return (char)word;
+    return (char)byte;
 }
 
 void mut_binarize_multi(int **char_indexes, int char_count)
@@ -31,7 +30,7 @@ void mut_binarize_multi(int **char_indexes, int char_count)
     for (int i = 0; i < char_count; i++)
     {
         fuzz_string_mutant[*((*char_indexes) + i)] =
-            mut_binarize(*((*char_indexes) + i));
+            mut_binarize(fuzz_string_mutant[*((*char_indexes) + i)]);
     }
 }
 
@@ -112,6 +111,7 @@ void mut_boundary(int *char_indexes)
     sds integer_str = sdsempty();
     unsigned long long int integer;
     char byte_str[1];
+    byte_str[1] = 0;
     int i;
     for (i = char_indexes[0]; i < char_indexes[0] + char_indexes[1]; i++)
     {
@@ -177,7 +177,8 @@ void mut_boundary(int *char_indexes)
 void mut_sign(int *char_indexes)
 {
     sds integer = sdsempty();
-    char byte[1];
+    char byte[2];
+    byte[1] = 0;
     char *s;
     int i;
     for (i = char_indexes[0]; i < char_indexes[0] + char_indexes[1]; i++)
@@ -198,8 +199,8 @@ void mut_sign(int *char_indexes)
     }
     else if (i == 1)
     {
-        snprintf(s, sdslen(integer) + 1, "+%s", integer);
-        integer = sdscatprintf(integer, "-%s", integer);
+        snprintf(s, sdslen(integer) + 1, "-%s", integer);
+        integer = sdscpylen(integer, s, sdslen(integer) + 1);
         free(s);
     }
     else if (i == 2)
@@ -229,7 +230,8 @@ void mut_sign(int *char_indexes)
 void mut_repeat(int *char_indexes)
 {
     sds newstring = sdsempty();
-    char byte[1];
+    char byte[2];
+    byte[1] = 0;
     int i = 0;
     for (int j = 0; j < char_indexes[2]; j++)
     {
@@ -247,6 +249,8 @@ void mut_repeat(int *char_indexes)
     {
         fuzz_string_mutant[i + char_indexes[0]] = newstring[i];
     }
+
+    sdsfree(newstring);
 }
 
 void mut_repeat_multi(int *char_indexes, int count)
@@ -369,7 +373,8 @@ void mut_corruption(int *char_indexes)
 void mut_reorder_section(int *char_indexes, char delimiter)
 {
     char **contents;
-    char delim[1];
+    char delim[2];
+    delim[1] = 0;
     int *length = malloc(sizeof(int) * char_indexes[0]);
     int *nums = malloc(sizeof(int) * char_indexes[0]);
     int i;
@@ -429,7 +434,8 @@ void mut_reorder_section(int *char_indexes, char delimiter)
 void mut_remove_section(int *char_indexes, char delimiter)
 {
     char **contents;
-    char delim[1];
+    char delim[2];
+    delim[1] = 0;
     int *length = malloc(sizeof(int) * char_indexes[0]);
     int *nums = malloc(sizeof(int) * char_indexes[0]);
     int *nums_removed;
@@ -517,7 +523,8 @@ void mut_remove_section(int *char_indexes, char delimiter)
 void mut_duplicate_section(int *char_indexes, char delimiter)
 {
     char **contents;
-    char delim[1];
+    char delim[2];
+    delim[1] = 0;
     int *length = malloc(sizeof(int) * char_indexes[0]);
     int *nums = malloc(sizeof(int) * char_indexes[0]);
     int *nums_duplicated;
@@ -590,8 +597,9 @@ void mut_duplicate_section(int *char_indexes, char delimiter)
 void mut_thousandize_byte(int *char_indexes)
 {
     int byte_number = char_indexes[0];
-    char byte_str[1];
+    char byte_str[2];
     byte_str[0] = fuzz_string_mutant[byte_number];
+    byte_str[1] = 0;
     sds thousandize_byte = sdsempty();
     sds newstring = sdsempty();
     int i;
@@ -617,7 +625,8 @@ void mut_thousandize_byte(int *char_indexes)
 void mut_thousandize_substring(int *char_indexes)
 {
     int byte_number = char_indexes[0];
-    char *byte_str = malloc(char_indexes[1] - char_indexes[2]);
+    char *byte_str = malloc(char_indexes[1] - char_indexes[0] + 1);
+    byte_str[char_indexes[1] - char_indexes[0]] = 0;
     sds thousandize_byte = sdsempty();
     sds newstring = sdsempty();
     int i;
@@ -649,7 +658,8 @@ void mut_thousandize_substring(int *char_indexes)
 
 void mut_insert_byte(int *char_indexes)
 {
-    char byte_str[1];
+    char byte_str[2];
+    byte_str[1] = 0;
     sds newstring = sdsempty();
     int i = random() % 4;
     if (i == 3)
@@ -698,7 +708,8 @@ void mut_change_delimiter(int *char_indexes, char delimiter)
 {
     char **contents;
     char *delims_available = " ,;\n\t\x00\x7f\xff|(){}[]\\/*-+";
-    char delim[1];
+    char delim[2];
+    delim[1] = 0;
     int *length = malloc(sizeof(int) * char_indexes[0]);
     int i;
     int j = 0;
@@ -750,7 +761,8 @@ void mut_change_single_delimiter(int *char_indexes, char delimiter)
 {
     char **contents;
     char *delims_available = " ,;\n\t\x00\x7f\xff|(){}[]\\/*-+";
-    char delim[1];
+    char delim[2];
+    delim[1] = 0;
     int *length = malloc(sizeof(int) * char_indexes[0]);
     int i;
     int j = 0;

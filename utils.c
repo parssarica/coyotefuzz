@@ -1,0 +1,227 @@
+#include "fuzzer.h"
+#include "sds.h"
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+void logo()
+{
+    printf("                          _____     ________                 \n");
+    printf("_________________  _________  /________  __/___  ____________\n");
+    printf(
+        "_  ___/  __ \\_  / / /  __ \\  __/  _ \\_  /_ _  / / /__  /__  /\n");
+    printf("/ /__ / /_/ /  /_/ // /_/ / /_ /  __/  __/ / /_/ /__  /__  /_\n");
+    printf("\\___/ \\____/_\\__, / \\____/\\__/ \\___//_/    \\__,_/ "
+           "_____/____/\n");
+    printf("            /____/                                           \n\n");
+}
+
+void help()
+{
+    logo();
+    printf("coyotefuzz <OPTIONS>\n\n");
+    printf("Options:\n");
+    printf("    -h / --help      Shows this help message and exit\n");
+    printf("    -V / --version   Shows version\n");
+    printf("    -s / --string    Sets the string that program will work on\n");
+    printf(
+        "    -f / --file      Reads the string that program will work on from "
+        "a file\n");
+    printf("    -n / --number    Sets how many times does program mutate the "
+           "string\n");
+    printf("    -o / --output    Sets which file to write the mutated outputs "
+           "(Default: stdout)\n");
+    printf("    -m / --mutations Sets which mutations will coyotefuzz use "
+           "(Default: All)\n");
+    printf("    -d / --delay     Sets how many milliseconeds to wait after "
+           "every output (Default: No delay)\n");
+    printf("    --help-mutations Shows available mutations\n");
+    printf("    --seed           Sets the seed of random\n");
+    printf("    --strip          Strips the string\n");
+}
+
+void help_mutations()
+{
+    logo();
+    printf("coyotefuzz --help-mutations\n\n");
+    printf("\t1- Bitflip\t\t\t\tFlips a random bit on a random character\n");
+    printf(
+        "\t2- Bitflip multi\t\t\tFlips a random bit on multiple characters\n");
+    printf("\t3- Binarize\t\t\t\tReplace a character with a non printable "
+           "character\n");
+    printf("\t4- Binarize multi\t\t\tReplace several characters with a non "
+           "printable character\n");
+    printf("\t5- Byte overwrite\t\t\tReplace a character with a random "
+           "character\n");
+    printf("\t6- Byte overwrite multi\t\t\tReplace several characters with "
+           "random characters\n");
+    printf("\t7- Remove byte\t\t\t\tRemoves a random byte\n");
+    printf("\t8- Remove byte multi\t\t\tRemoves several random bytes\n");
+    printf("\t9- Duplicate byte\t\t\tDuplicates a random byte\n");
+    printf("\t10- Duplicate byte multi\t\tDuplicates several random bytes\n");
+    printf("\t11- Swap byte\t\t\t\tSwaps the place of two random characters\n");
+    printf("\t12- Swap byte multi\t\t\tSwaps the place of several random "
+           "characters\n");
+    printf(
+        "\t13- Increment\t\t\t\tIncrements a random character's ASCII value\n");
+    printf("\t14- Increment multi\t\t\tIncrements several random character's "
+           "ASCII values\n");
+    printf(
+        "\t15- Decrement\t\t\t\tDecrements a random character's ASCII value\n");
+    printf("\t16- Decrement multi\t\t\tDecrements several random character's "
+           "ASCII values\n");
+    printf("\t17- Boundary\t\t\t\tChanges a number with its maximum value "
+           "possible (If it's 8-bits, then it will be changed with 255)\n");
+    printf("\t18- Sign\t\t\t\tAdds a sign to numbers\n");
+    printf("\t19- Repeat\t\t\t\tRepeats a substring severeal times\n");
+    printf("\t20- Repeat multi\t\t\tChooses different substrings and repeat "
+           "them several times\n");
+    printf("\t21- Case\t\t\t\tChanges the case of a byte\n");
+    printf("\t22- Case multi\t\t\t\tChanges the case of multiple bytes\n");
+    printf(
+        "\t23- Corruption\t\t\t\tRemoves some bytes from end or beginning or "
+        "randomizes a random byte or several bytes from end or beginning\n");
+    printf(
+        "\t24- Reorder section\t\t\tShuffles sections divided by delimiters\n");
+    printf("\t25- Remove section\t\t\tRemoves a section from sections divided "
+           "by delimiters\n");
+    printf("\t26- Duplicate section\t\t\tDuplicates a section from sections "
+           "divided by delimiters\n");
+    printf("\t27- Thousandize byte\t\t\tRepeats a byte thousands of times\n");
+    printf("\t28- Thousandize substring\t\tRepeats a substring thousands of "
+           "times\n");
+    printf("\t29- Insert byte\t\t\t\tInsert a random byte to a random place\n");
+    printf(
+        "\t30- Insert byte multi\t\t\tInsert random bytes to random places\n");
+    printf("\t31- Change delimiter\t\t\tChanges the delimiter of string with "
+           "something different for each instance\n");
+    printf("\t32- Change single delimiter\t\tChanges the delimiter of string "
+           "with same delimiter for each instance\n");
+}
+
+void version()
+{
+    logo();
+    printf("v%s\n", VERSION);
+}
+
+void remove_byte(sds *string, int byte)
+{
+    sds res = sdsempty();
+    sds tmp = sdsempty();
+    int i = 0;
+    tmp = sdsgrowzero(tmp, 1);
+    for (i = 0; i < byte; i++)
+    {
+        tmp[0] = (*string)[i];
+        res = sdscat(res, tmp);
+    }
+    for (i = byte + 1; i < (int)sdslen(*string); i++)
+    {
+        tmp[0] = (*string)[i];
+        res = sdscat(res, tmp);
+    }
+    *string = sdscpylen(*string, res, sdslen(res));
+    sdsfree(res);
+    sdsfree(tmp);
+}
+
+void duplicate_byte(sds *string, int byte)
+{
+    sds res = sdsempty();
+    sds tmp = sdsempty();
+    int i = 0;
+    tmp = sdsgrowzero(tmp, 1);
+    for (i = 0; i <= byte; i++)
+    {
+        tmp[0] = (*string)[i];
+        res = sdscat(res, tmp);
+    }
+    tmp[0] = (*string)[byte];
+    res = sdscat(res, tmp);
+    for (i = byte + 1; i < (int)sdslen(*string); i++)
+    {
+        tmp[0] = (*string)[i];
+        res = sdscat(res, tmp);
+    }
+    *string = sdscpylen(*string, res, sdslen(res));
+    sdsfree(res);
+    sdsfree(tmp);
+}
+
+char *extract_int(char *string)
+{
+    char *num1 = malloc(strlen(string));
+    memset(num1, 0, strlen(string));
+    int follow_sign = 0;
+    int follow_num = 0;
+    for (int i = 0; i < (int)strlen(string); i++)
+    {
+        if (string[i] == '-')
+        {
+            follow_sign = !follow_sign;
+            continue;
+        }
+
+        if ((int)string[i] >= 0x30 && (int)string[i] <= 0x39)
+        {
+            if (follow_sign)
+            {
+                snprintf(num1, strlen(string), "-%c", string[i]);
+                follow_sign = 0;
+            }
+            else
+                num1[strlen(num1)] = string[i];
+            follow_num = 1;
+        }
+        else
+        {
+            if (follow_num)
+                break;
+        }
+
+        if (!follow_num && follow_sign)
+            follow_sign = 0;
+    }
+
+    return num1;
+}
+
+char section_seperator(int *char_indexes)
+{
+    char *delims = " ,;\n\t\x00\x7f\xff|(){}[]\\/*-+";
+    sds delims2 = sdsempty();
+    char delim[2];
+    delim[1] = 0;
+    sds *tokens;
+    int i, j, k;
+    for (i = 0; i < 20; i++)
+    {
+        for (j = 0; j < (int)sdslen(fuzz_string_mutant); j++)
+        {
+            if (fuzz_string_mutant[j] == delims[i])
+            {
+                delim[0] = delims[i];
+                if (strstr(delims2, delim) == NULL)
+                {
+                    delims2 = sdscatlen(delims2, delim, 1);
+                }
+            }
+        }
+    }
+    delim[0] = delims2[random() % sdslen(delims2)];
+    tokens = sdssplitlen(fuzz_string_mutant, sdslen(fuzz_string_mutant), delim,
+                         1, &i);
+    char_indexes[0] = i;
+    k = 0;
+    for (j = 0; j < i; j++)
+    {
+        char_indexes[++k] =
+            strstr(fuzz_string_mutant, tokens[j]) - fuzz_string_mutant;
+        char_indexes[++k] = sdslen(tokens[j]);
+    }
+
+    sdsfreesplitres(tokens, i);
+    sdsfree(delims2);
+    return delim[0];
+}
