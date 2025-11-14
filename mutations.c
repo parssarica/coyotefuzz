@@ -109,22 +109,20 @@ void mut_decrement_multi(int **char_indexes, int char_count)
 
 void mut_boundary(int *char_indexes)
 {
-    char *tmp = malloc(char_indexes[1]);
-    int old_size = char_indexes[1];
-    int i = 0;
-    int j = 0;
+    sds integer_str = sdsempty();
     unsigned long long int integer;
-    int is_signed = 0;
-    memset(tmp, 0, old_size);
+    char byte_str[1];
+    int i;
     for (i = char_indexes[0]; i < char_indexes[0] + char_indexes[1]; i++)
     {
-        tmp[j++] = fuzz_string_mutant[i];
+        byte_str[0] = fuzz_string_mutant[i];
+        integer_str = sdscatlen(integer_str, byte_str, 1);
     }
 
-    integer = atoi(tmp);
+    integer = atoi(integer_str);
+
     if (integer > 0)
     {
-        is_signed = 0;
         if ((unsigned long long int)integer < 256)
             integer = 255;
         else if ((unsigned long long int)integer < 65536)
@@ -136,7 +134,6 @@ void mut_boundary(int *char_indexes)
     }
     else
     {
-        is_signed = 1;
         if (random() % 2 == 0)
         {
             if ((signed long long int)integer < 128)
@@ -160,86 +157,71 @@ void mut_boundary(int *char_indexes)
                 integer = -9223372036854775807;
         }
     }
-    tmp = realloc(tmp, 21);
-    if (is_signed)
-        snprintf(tmp, 21, "%lld", (long long signed int)integer);
-    else
-        snprintf(tmp, 21, "%llu", (long long unsigned int)integer);
 
-    if (old_size < (int)strlen(tmp))
+    integer_str = sdscpylen(integer_str, "", 0);
+    integer_str = sdscatprintf(integer_str, "%lld", integer);
+    for (i = 0; i < (int)sdslen(integer_str) - char_indexes[1]; i++)
     {
-        for (i = 0; i < ((int)strlen(tmp) - old_size); i++)
-        {
-            duplicate_byte(&fuzz_string_mutant, char_indexes[0]);
-        }
+        duplicate_byte(&fuzz_string_mutant, char_indexes[0]);
     }
 
-    for (i = 0; i < (int)strlen(tmp); i++)
+    i = 0;
+    for (int j = char_indexes[0]; j < char_indexes[0] + char_indexes[1]; j++)
     {
-        fuzz_string_mutant[char_indexes[0] + i] = tmp[i];
+        fuzz_string_mutant[j] = integer_str[i++];
     }
-
-    free(tmp);
+    sdsfree(integer_str);
 }
 
 void mut_sign(int *char_indexes)
 {
-    char *tmp = malloc(char_indexes[1]);
-    char *tmp2;
-    char *tmp3;
-    int old_size = char_indexes[1];
-    int i = 0;
-    int j = 0;
-    int k = 0;
-    memset(tmp, 0, old_size);
+    sds integer = sdsempty();
+    char byte[1];
+    char *s;
+    int i;
     for (i = char_indexes[0]; i < char_indexes[0] + char_indexes[1]; i++)
     {
-        tmp[j++] = fuzz_string_mutant[i];
+        byte[0] = fuzz_string_mutant[i];
+        integer = sdscatlen(integer, byte, 1);
     }
-
     i = random() % 4;
-    tmp3 = malloc(old_size);
-    memcpy(tmp3, tmp, old_size);
     if (i < 2)
     {
-        j = 2 << ((random() % 4) - 1);
-        tmp2 = malloc(sizeof(char) * j + 1);
-        tmp = realloc(tmp, old_size + strlen(tmp2) + 2);
-        for (k = 0; k < j; k++)
-        {
-            *(tmp2 + k) = '0';
-        }
-        *(tmp2 + k) = 0;
-        if (i == 0)
-            snprintf(tmp, old_size + strlen(tmp2) + 1, "%s%s", tmp2, tmp3);
-        else if (i == 1)
-            snprintf(tmp, old_size + strlen(tmp2) + 1, "%s%s", tmp3, tmp2);
-        free(tmp2);
+        s = malloc(sdslen(integer) + 1);
     }
-    else
+    if (i == 0)
     {
-        tmp = realloc(tmp, old_size + 1);
-        if (random() % 2 == 0)
-            snprintf(tmp, char_indexes[1] + 1, "+%s", tmp3);
-        else
-            snprintf(tmp, char_indexes[1] + 1, "-%s", tmp3);
+        snprintf(s, sdslen(integer) + 1, "+%s", integer);
+        integer = sdscpylen(integer, s, sdslen(integer) + 1);
+        free(s);
     }
-
-    if (old_size < (int)strlen(tmp))
+    else if (i == 1)
     {
-        for (i = 0; i < ((int)strlen(tmp) - old_size); i++)
-        {
-            duplicate_byte(&fuzz_string_mutant, char_indexes[0]);
-        }
+        snprintf(s, sdslen(integer) + 1, "+%s", integer);
+        integer = sdscatprintf(integer, "-%s", integer);
+        free(s);
     }
-
-    for (i = 0; i < (int)strlen(tmp); i++)
+    else if (i == 2)
     {
-        fuzz_string_mutant[char_indexes[0] + i] = tmp[i];
+        byte[0] = '+';
+        integer = sdscatlen(integer, byte, 1);
     }
-
-    free(tmp);
-    free(tmp3);
+    else if (i == 3)
+    {
+        byte[0] = '-';
+        integer = sdscatlen(integer, byte, 1);
+    }
+    i = sdslen(integer) - char_indexes[1];
+    for (int j = 0; j < i; j++)
+    {
+        duplicate_byte(&fuzz_string_mutant, char_indexes[0]);
+    }
+    i = 0;
+    for (int j = char_indexes[0]; j <= char_indexes[0] + char_indexes[1]; j++)
+    {
+        fuzz_string_mutant[j] = integer[i++];
+    }
+    sdsfree(integer);
 }
 
 void mut_repeat(int *char_indexes)
