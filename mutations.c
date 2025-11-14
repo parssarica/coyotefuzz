@@ -166,7 +166,8 @@ void mut_boundary(int *char_indexes)
     }
 
     i = 0;
-    for (int j = char_indexes[0]; j < char_indexes[0] + char_indexes[1]; j++)
+    for (int j = char_indexes[0];
+         j < char_indexes[0] + (int)sdslen(integer_str); j++)
     {
         fuzz_string_mutant[j] = integer_str[i++];
     }
@@ -217,7 +218,8 @@ void mut_sign(int *char_indexes)
         duplicate_byte(&fuzz_string_mutant, char_indexes[0]);
     }
     i = 0;
-    for (int j = char_indexes[0]; j <= char_indexes[0] + char_indexes[1]; j++)
+    for (int j = char_indexes[0]; j < char_indexes[0] + (int)sdslen(integer);
+         j++)
     {
         fuzz_string_mutant[j] = integer[i++];
     }
