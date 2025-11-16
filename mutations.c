@@ -109,8 +109,10 @@ void mut_decrement_multi(int **char_indexes, int char_count)
 void mut_boundary(int *char_indexes)
 {
     sds integer_str = sdsempty();
-    unsigned long long int integer;
-    char byte_str[1];
+    uint64_t integer_unsigned;
+    int64_t integer_signed;
+    char byte_str[2];
+    int is_signed = 0;
     byte_str[1] = 0;
     int i;
     for (i = char_indexes[0]; i < char_indexes[0] + char_indexes[1]; i++)
@@ -119,47 +121,63 @@ void mut_boundary(int *char_indexes)
         integer_str = sdscatlen(integer_str, byte_str, 1);
     }
 
-    integer = atoi(integer_str);
-
-    if (integer > 0)
+    if (integer_str[0] == '-')
     {
-        if ((unsigned long long int)integer < 256)
-            integer = 255;
-        else if ((unsigned long long int)integer < 65536)
-            integer = 65535;
-        else if ((unsigned long long int)integer < 4294967296)
-            integer = 4294967295;
-        else if ((unsigned long long int)integer < 18446744073709551616)
-            integer = 18446744073709551615;
+        integer_signed = atoi(integer_str);
+        is_signed = 1;
+    }
+    else
+    {
+        integer_unsigned = atoi(integer_str);
+        is_signed = 0;
+    }
+
+    if (!is_signed)
+    {
+        if (integer_unsigned < 256)
+            integer_unsigned = 255;
+        else if (integer_unsigned < 65536)
+            integer_unsigned = 65535;
+        else if (integer_unsigned < 4294967296)
+            integer_unsigned = 4294967295;
+        else if (integer_unsigned <= 18446744073709551615ULL)
+            integer_unsigned = 18446744073709551615ULL;
     }
     else
     {
         if (random() % 2 == 0)
         {
-            if ((signed long long int)integer < 128)
-                integer = 255;
-            else if ((signed long long int)integer < 32768)
-                integer = 65535;
-            else if ((signed long long int)integer < 2147483648)
-                integer = 2147483647;
-            else if ((signed long long int)integer < 9223372036854775808)
-                integer = 9223372036854775807;
+            if (integer_signed < 128)
+                integer_signed = 127;
+            else if (integer_signed < 32768)
+                integer_signed = 32767;
+            else if (integer_signed < 2147483648)
+                integer_signed = 2147483647;
+            else if (integer_signed <= 9223372036854775807)
+                integer_signed = 9223372036854775807;
         }
         else
         {
-            if ((signed long long int)integer > -128)
-                integer = -127;
-            else if ((signed long long int)integer > -32768)
-                integer = -32767;
-            else if ((signed long long int)integer > -2147483648)
-                integer = -2147483647;
-            else if ((signed long long int)integer > -9223372036854775808)
-                integer = -9223372036854775807;
+            if (integer_signed > -128)
+                integer_signed = -127;
+            else if (integer_signed > -32768)
+                integer_signed = -32767;
+            else if (integer_signed > -2147483648)
+                integer_signed = -2147483647;
+            else if (integer_signed >= -9223372036854775807)
+                integer_signed = -9223372036854775807;
         }
     }
 
     integer_str = sdscpylen(integer_str, "", 0);
-    integer_str = sdscatprintf(integer_str, "%lld", integer);
+    if (is_signed)
+    {
+        integer_str = sdscatprintf(integer_str, "%ld", integer_signed);
+    }
+    else
+    {
+        integer_str = sdscatprintf(integer_str, "%lu", integer_unsigned);
+    }
     for (i = 0; i < (int)sdslen(integer_str) - char_indexes[1]; i++)
     {
         duplicate_byte(&fuzz_string_mutant, char_indexes[0]);
@@ -630,7 +648,7 @@ void mut_thousandize_substring(int *char_indexes)
     sds thousandize_byte = sdsempty();
     sds newstring = sdsempty();
     int i;
-    for (i = char_indexes[0]; i < char_indexes[1]; i++)
+    for (i = char_indexes[0]; i <= char_indexes[1]; i++)
     {
         byte_str[i - char_indexes[0]] = fuzz_string_mutant[i];
     }
@@ -638,7 +656,7 @@ void mut_thousandize_substring(int *char_indexes)
     for (i = 0; i < random() % 2000 + 1000; i++)
     {
         thousandize_byte = sdscatlen(thousandize_byte, byte_str,
-                                     char_indexes[1] - char_indexes[0]);
+                                     char_indexes[1] - char_indexes[0] + 1);
     }
     newstring = sdscatlen(newstring, fuzz_string_mutant, byte_number);
     newstring = sdscatsds(newstring, thousandize_byte);

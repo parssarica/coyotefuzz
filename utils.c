@@ -108,51 +108,50 @@ void version()
 void remove_byte(sds *string, int byte)
 {
     sds res = sdsempty();
-    sds tmp = sdsempty();
+    char tmp[2];
     int i = 0;
-    tmp = sdsgrowzero(tmp, 1);
+    tmp[1] = 0;
     for (i = 0; i < byte; i++)
     {
         tmp[0] = (*string)[i];
-        res = sdscat(res, tmp);
+        res = sdscatlen(res, tmp, 1);
     }
     for (i = byte + 1; i < (int)sdslen(*string); i++)
     {
         tmp[0] = (*string)[i];
-        res = sdscat(res, tmp);
+        res = sdscatlen(res, tmp, 1);
     }
     *string = sdscpylen(*string, res, sdslen(res));
     sdsfree(res);
-    sdsfree(tmp);
 }
 
 void duplicate_byte(sds *string, int byte)
 {
     sds res = sdsempty();
-    sds tmp = sdsempty();
+    char tmp[2];
     int i = 0;
-    tmp = sdsgrowzero(tmp, 1);
+    tmp[1] = 0;
     for (i = 0; i <= byte; i++)
     {
         tmp[0] = (*string)[i];
-        res = sdscat(res, tmp);
+        res = sdscatlen(res, tmp, 1);
     }
     tmp[0] = (*string)[byte];
-    res = sdscat(res, tmp);
+    res = sdscatlen(res, tmp, 1);
     for (i = byte + 1; i < (int)sdslen(*string); i++)
     {
         tmp[0] = (*string)[i];
-        res = sdscat(res, tmp);
+        res = sdscatlen(res, tmp, 1);
     }
     *string = sdscpylen(*string, res, sdslen(res));
     sdsfree(res);
-    sdsfree(tmp);
 }
 
-char *extract_int(char *string)
+sds extract_int(char *string)
 {
-    char *num1 = malloc(strlen(string));
-    memset(num1, 0, strlen(string));
+    sds num1 = sdsempty();
+    char tmp[2];
+    tmp[1] = 0;
     int follow_sign = 0;
     int follow_num = 0;
     for (int i = 0; i < (int)strlen(string); i++)
@@ -167,11 +166,14 @@ char *extract_int(char *string)
         {
             if (follow_sign)
             {
-                snprintf(num1, strlen(string), "-%c", string[i]);
+                num1 = sdscatprintf(num1, "-%c", string[i]);
                 follow_sign = 0;
             }
             else
-                num1[strlen(num1)] = string[i];
+            {
+                tmp[0] = string[i];
+                num1 = sdscatlen(num1, tmp, 1);
+            }
             follow_num = 1;
         }
         else
@@ -187,14 +189,14 @@ char *extract_int(char *string)
     return num1;
 }
 
-char section_seperator(int *char_indexes)
+int section_seperator(int *char_indexes)
 {
     char *delims = " ,;\n\t\x00\x7f\xff|(){}[]\\/*-+";
     sds delims2 = sdsempty();
     char delim[2];
     delim[1] = 0;
     sds *tokens;
-    int i, j, k;
+    int i, j, k, l;
     for (i = 0; i < 20; i++)
     {
         for (j = 0; j < (int)sdslen(fuzz_string_mutant); j++)
@@ -209,19 +211,27 @@ char section_seperator(int *char_indexes)
             }
         }
     }
+    if (sdslen(delims2) == 0)
+    {
+        sdsfree(delims2);
+        return -1;
+    }
     delim[0] = delims2[random() % sdslen(delims2)];
     tokens = sdssplitlen(fuzz_string_mutant, sdslen(fuzz_string_mutant), delim,
                          1, &i);
+    char_indexes = argcount(i * 2 + 1);
     char_indexes[0] = i;
     k = 0;
+    l = 0;
     for (j = 0; j < i; j++)
     {
-        char_indexes[++k] =
-            strstr(fuzz_string_mutant, tokens[j]) - fuzz_string_mutant;
+        char_indexes[++k] = l;
+        // strstr(fuzz_string_mutant, tokens[j]) - fuzz_string_mutant;
         char_indexes[++k] = sdslen(tokens[j]);
+        l += sdslen(tokens[j]);
     }
 
     sdsfreesplitres(tokens, i);
     sdsfree(delims2);
-    return delim[0];
+    return (int)delim[0];
 }

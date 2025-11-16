@@ -8,6 +8,20 @@
 #include <unistd.h>
 
 sds fuzz_string_mutant = NULL;
+int *char_index = NULL;
+int max_len = -1;
+
+int *argcount(int argument_count)
+{
+    if (argument_count > max_len)
+    {
+        char_index = realloc(char_index, sizeof(int) * argument_count);
+        max_len = argument_count;
+        memset(char_index, 0, max_len * sizeof(int));
+    }
+
+    return char_index;
+}
 
 int main(int argc, char *argv[])
 {
@@ -36,14 +50,15 @@ int main(int argc, char *argv[])
     int i = 0;
     int j = 0;
     int k = 0;
+    int skip_mutation = 0;
+    int recursive_mutation_count = 0;
+    int recursive_mutation_counter = 0;
     int delay = 0;
     int mutation_available = 0;
     int strip = 0;
-    int *char_index = NULL;
     int *mutations = NULL;
-    int max_len = -1;
     char *buf = NULL;
-    char *extract_int_tmp = NULL;
+    sds extract_int_tmp;
     long size;
     FILE *fptr = NULL;
 
@@ -54,13 +69,13 @@ int main(int argc, char *argv[])
         {
         case 'h':
             help();
-            return 0;
+            goto exit;
         case 'V':
             version();
-            return 0;
+            goto exit;
         case 's':
             fuzz_string = sdscpy(fuzz_string, optarg);
-            fuzz_string = sdscat(fuzz_string, "\n");
+            fuzz_string = sdscatlen(fuzz_string, "\n", 1);
             size = sdslen(fuzz_string);
             break;
         case 'n':
@@ -71,7 +86,7 @@ int main(int argc, char *argv[])
             if (fptr == NULL)
             {
                 perror("fopen");
-                return -1;
+                goto exit;
             }
             fseek(fptr, 0, SEEK_END);
             size = ftell(fptr);
@@ -110,23 +125,23 @@ int main(int argc, char *argv[])
             if (strcmp(long_options[option_index].name, "help") == 0)
             {
                 help();
-                return 0;
+                goto exit;
             }
             else if (strcmp(long_options[option_index].name, "version") == 0)
             {
                 version();
-                return 0;
+                goto exit;
             }
             else if (strcmp(long_options[option_index].name,
                             "help-mutations") == 0)
             {
                 help_mutations();
-                return 0;
+                goto exit;
             }
             else if (strcmp(long_options[option_index].name, "string") == 0)
             {
                 fuzz_string = sdscpy(fuzz_string, optarg);
-                fuzz_string = sdscat(fuzz_string, "\n");
+                fuzz_string = sdscatlen(fuzz_string, "\n", 1);
                 size = sdslen(fuzz_string);
             }
             else if (strcmp(long_options[option_index].name, "seed") == 0)
@@ -196,8 +211,8 @@ int main(int argc, char *argv[])
         }
     }
 
-    char_index = malloc((int)sizeof(int) * sdslen(fuzz_string));
-    max_len = sdslen(fuzz_string);
+    // char_index = malloc(sizeof(int) * (size_t)sdslen(fuzz_string));
+    char_index = malloc(0);
     if (strcmp(outputfile, "") != 0)
     {
         fptr = fopen(outputfile, "wb");
@@ -205,222 +220,323 @@ int main(int argc, char *argv[])
     for (j = 0; j < number; j++)
     {
         fuzz_string_mutant = sdscpylen(fuzz_string_mutant, fuzz_string, size);
-        i = mutations[random() % mutation_available];
-        memset(char_index, 0, max_len);
-        if (i == MUTATION_BITFLIP)
+        recursive_mutation_count = random() % 4;
+        if (recursive_mutation_count == 0)
         {
-            char_index[0] = random() % sdslen(fuzz_string_mutant);
-            fuzz_string_mutant[char_index[0]] =
-                mut_bitflip(fuzz_string_mutant[char_index[0]], random() % 8);
+            recursive_mutation_count = random() % 9 + 2;
         }
-        else if (i == MUTATION_BITFLIP_MULTI)
+        else
         {
-            i = random() % sdslen(fuzz_string_mutant);
-            for (k = 0; k < i; k++)
+            recursive_mutation_count = 1;
+        }
+        for (recursive_mutation_counter = 0;
+             recursive_mutation_counter < recursive_mutation_count;
+             recursive_mutation_counter++)
+        {
+            skip_mutation = 0;
+            i = mutations[random() % mutation_available];
+            if (i == MUTATION_BITFLIP)
             {
-                char_index[k] = random() % sdslen(fuzz_string_mutant);
+                argcount(1);
+                char_index[0] = random() % sdslen(fuzz_string_mutant);
+                fuzz_string_mutant[char_index[0]] = mut_bitflip(
+                    fuzz_string_mutant[char_index[0]], random() % 8);
             }
-            mut_bitflip_multi(&char_index, random() % 8, i);
-        }
-        else if (i == MUTATION_BINARIZE)
-        {
-            char_index[0] = random() % sdslen(fuzz_string_mutant);
-            fuzz_string_mutant[char_index[0]] =
-                mut_binarize(fuzz_string_mutant[char_index[0]]);
-        }
-        else if (i == MUTATION_BINARIZE_MULTI)
-        {
-            i = random() % sdslen(fuzz_string_mutant);
-            for (k = 0; k < i; k++)
+            else if (i == MUTATION_BITFLIP_MULTI)
             {
-                char_index[k] = random() % sdslen(fuzz_string_mutant);
+                i = random() % sdslen(fuzz_string_mutant);
+                argcount(i);
+                for (k = 0; k < i; k++)
+                {
+                    char_index[k] = random() % sdslen(fuzz_string_mutant);
+                }
+                mut_bitflip_multi(&char_index, random() % 8, i);
             }
-            mut_binarize_multi(&char_index, i);
-        }
-        else if (i == MUTATION_BYTEOVERWRITE)
-        {
-            fuzz_string_mutant[random() % sdslen(fuzz_string_mutant)] =
-                mut_byteoverwrite();
-        }
-        else if (i == MUTATION_BYTEOVERWRITE_MULTI)
-        {
-            i = random() % sdslen(fuzz_string_mutant);
-            for (k = 0; k < i; k++)
+            else if (i == MUTATION_BINARIZE)
             {
-                char_index[k] = random() % sdslen(fuzz_string_mutant);
+                argcount(1);
+                char_index[0] = random() % sdslen(fuzz_string_mutant);
+                fuzz_string_mutant[char_index[0]] =
+                    mut_binarize(fuzz_string_mutant[char_index[0]]);
             }
-            mut_byteoverwrite_multi(&char_index, i);
-        }
-        else if (i == MUTATION_REMOVEBYTE)
-        {
-            mut_removebyte(random() % sdslen(fuzz_string_mutant));
-        }
-        else if (i == MUTATION_REMOVEBYTE_MULTI)
-        {
-            i = random() % sdslen(fuzz_string_mutant);
-            for (k = 0; k < i; k++)
+            else if (i == MUTATION_BINARIZE_MULTI)
             {
-                char_index[k] = random() % (sdslen(fuzz_string_mutant) - k);
+                i = random() % sdslen(fuzz_string_mutant);
+                argcount(i);
+                for (k = 0; k < i; k++)
+                {
+                    char_index[k] = random() % sdslen(fuzz_string_mutant);
+                }
+                mut_binarize_multi(&char_index, i);
             }
-            mut_removebyte_multi(&char_index, i);
-        }
-        else if (i == MUTATION_DUPLICATEBYTE)
-        {
-            mut_duplicatebyte(random() % sdslen(fuzz_string_mutant));
-        }
-        else if (i == MUTATION_DUPLICATEBYTE_MULTI)
-        {
-            i = random() % sdslen(fuzz_string_mutant);
-            for (k = 0; k < i; k++)
+            else if (i == MUTATION_BYTEOVERWRITE)
             {
-                char_index[k] = random() % sdslen(fuzz_string_mutant);
+                argcount(0);
+                fuzz_string_mutant[random() % sdslen(fuzz_string_mutant)] =
+                    mut_byteoverwrite();
             }
-            mut_duplicatebyte_multi(&char_index, i);
-        }
-        else if (i == MUTATION_SWAPBYTE)
-        {
-            char_index[0] = random() % sdslen(fuzz_string_mutant);
-            char_index[1] = random() % sdslen(fuzz_string_mutant);
-            mut_swapbyte(&char_index);
-        }
-        else if (i == MUTATION_SWAPBYTE_MULTI)
-        {
-            i = random() % sdslen(fuzz_string_mutant);
-            for (k = 0; k < i; k += 2)
+            else if (i == MUTATION_BYTEOVERWRITE_MULTI)
             {
-                char_index[k] = random() % sdslen(fuzz_string_mutant);
-                char_index[k + 1] = random() % sdslen(fuzz_string_mutant);
+                i = random() % sdslen(fuzz_string_mutant);
+                argcount(i);
+                for (k = 0; k < i; k++)
+                {
+                    char_index[k] = random() % sdslen(fuzz_string_mutant);
+                }
+                mut_byteoverwrite_multi(&char_index, i);
             }
-            mut_swapbyte_multi(&char_index, i);
-        }
-        else if (i == MUTATION_INCREMENT)
-        {
-            char_index[0] = random() % sdslen(fuzz_string_mutant);
-            fuzz_string_mutant[char_index[0]] =
-                mut_increment(fuzz_string_mutant[char_index[0]]);
-        }
-        else if (i == MUTATION_INCREMENT_MULTI)
-        {
-            i = random() % sdslen(fuzz_string_mutant);
-            for (k = 0; k < i; k++)
+            else if (i == MUTATION_REMOVEBYTE)
             {
-                char_index[k] = random() % sdslen(fuzz_string_mutant);
+                argcount(1);
+                mut_removebyte(random() % sdslen(fuzz_string_mutant));
             }
-            mut_increment_multi(&char_index, i);
-        }
-        else if (i == MUTATION_DECREMENT)
-        {
-            char_index[0] = random() % sdslen(fuzz_string_mutant);
-            fuzz_string_mutant[char_index[0]] =
-                mut_decrement(fuzz_string_mutant[char_index[0]]);
-        }
-        else if (i == MUTATION_DECREMENT_MULTI)
-        {
-            i = random() % sdslen(fuzz_string_mutant);
-            for (k = 0; k < i; k++)
+            else if (i == MUTATION_REMOVEBYTE_MULTI)
             {
-                char_index[k] = random() % sdslen(fuzz_string_mutant);
+                i = random() % sdslen(fuzz_string_mutant);
+                argcount(i);
+                for (k = 0; k < i; k++)
+                {
+                    char_index[k] = random() % (sdslen(fuzz_string_mutant) - k);
+                }
+                mut_removebyte_multi(&char_index, i);
             }
-            mut_decrement_multi(&char_index, i);
+            else if (i == MUTATION_DUPLICATEBYTE)
+            {
+                argcount(1);
+                mut_duplicatebyte(random() % sdslen(fuzz_string_mutant));
+            }
+            else if (i == MUTATION_DUPLICATEBYTE_MULTI)
+            {
+                i = random() % sdslen(fuzz_string_mutant);
+                argcount(i);
+                for (k = 0; k < i; k++)
+                {
+                    char_index[k] = random() % sdslen(fuzz_string_mutant);
+                }
+                mut_duplicatebyte_multi(&char_index, i);
+            }
+            else if (i == MUTATION_SWAPBYTE)
+            {
+                argcount(2);
+                char_index[0] = random() % sdslen(fuzz_string_mutant);
+                char_index[1] = random() % sdslen(fuzz_string_mutant);
+                mut_swapbyte(&char_index);
+            }
+            else if (i == MUTATION_SWAPBYTE_MULTI)
+            {
+                i = random() % sdslen(fuzz_string_mutant);
+                argcount(i * 2);
+                for (k = 0; k < i; k += 2)
+                {
+                    char_index[k] = random() % sdslen(fuzz_string_mutant);
+                    char_index[k + 1] = random() % sdslen(fuzz_string_mutant);
+                }
+                mut_swapbyte_multi(&char_index, i);
+            }
+            else if (i == MUTATION_INCREMENT)
+            {
+                argcount(1);
+                char_index[0] = random() % sdslen(fuzz_string_mutant);
+                fuzz_string_mutant[char_index[0]] =
+                    mut_increment(fuzz_string_mutant[char_index[0]]);
+            }
+            else if (i == MUTATION_INCREMENT_MULTI)
+            {
+                i = random() % sdslen(fuzz_string_mutant);
+                argcount(i);
+                for (k = 0; k < i; k++)
+                {
+                    char_index[k] = random() % sdslen(fuzz_string_mutant);
+                }
+                mut_increment_multi(&char_index, i);
+            }
+            else if (i == MUTATION_DECREMENT)
+            {
+                argcount(1);
+                char_index[0] = random() % sdslen(fuzz_string_mutant);
+                fuzz_string_mutant[char_index[0]] =
+                    mut_decrement(fuzz_string_mutant[char_index[0]]);
+            }
+            else if (i == MUTATION_DECREMENT_MULTI)
+            {
+                i = random() % sdslen(fuzz_string_mutant);
+                argcount(i);
+                for (k = 0; k < i; k++)
+                {
+                    char_index[k] = random() % sdslen(fuzz_string_mutant);
+                }
+                mut_decrement_multi(&char_index, i);
+            }
+            else if (i == MUTATION_BOUNDARY)
+            {
+                argcount(2);
+                extract_int_tmp = extract_int(fuzz_string_mutant);
+                char_index[0] = strstr(fuzz_string_mutant, extract_int_tmp) -
+                                fuzz_string_mutant;
+                char_index[1] = sdslen(extract_int_tmp);
+                mut_boundary(char_index);
+                sdsfree(extract_int_tmp);
+            }
+            else if (i == MUTATION_SIGN)
+            {
+                argcount(2);
+                extract_int_tmp = extract_int(fuzz_string_mutant);
+                char_index[0] = strstr(fuzz_string_mutant, extract_int_tmp) -
+                                fuzz_string_mutant;
+                char_index[1] = sdslen(extract_int_tmp);
+                mut_sign(char_index);
+                sdsfree(extract_int_tmp);
+            }
+            else if (i == MUTATION_REPEAT)
+            {
+                argcount(3);
+                mut_repeat_multi(char_index, 1);
+            }
+            else if (i == MUTATION_REPEAT_MULTI)
+            {
+                argcount(3);
+                mut_repeat_multi(char_index, random() % 5);
+            }
+            else if (i == MUTATION_CASE)
+            {
+                argcount(2);
+                mut_case_multi(char_index, 1);
+            }
+            else if (i == MUTATION_CASE_MULTI)
+            {
+                argcount(2);
+                mut_case_multi(char_index, random() % 5);
+            }
+            else if (i == MUTATION_CORRUPTION)
+            {
+                argcount(2);
+                char_index[0] = random() % sdslen(fuzz_string_mutant);
+                char_index[1] = random() % 5;
+                mut_corruption(char_index);
+            }
+            else if (i == MUTATION_REORDER_SECTION)
+            {
+                i = (int)section_seperator(char_index);
+                if (i == -1)
+                {
+                    recursive_mutation_count++;
+                    fuzz_string_mutant =
+                        sdscpylen(fuzz_string_mutant, fuzz_string, size);
+                    skip_mutation = 1;
+                }
+                else
+                {
+                    mut_reorder_section(char_index, (char)i);
+                }
+            }
+            else if (i == MUTATION_REMOVE_SECTION)
+            {
+                i = (int)section_seperator(char_index);
+                if (i == -1)
+                {
+                    recursive_mutation_count++;
+                    fuzz_string_mutant =
+                        sdscpylen(fuzz_string_mutant, fuzz_string, size);
+                    skip_mutation = 1;
+                }
+                else
+                {
+                    mut_remove_section(char_index, (char)i);
+                }
+            }
+            else if (i == MUTATION_DUPLICATE_SECTION)
+            {
+                i = (int)section_seperator(char_index);
+                if (i == -1)
+                {
+                    recursive_mutation_count++;
+                    fuzz_string_mutant =
+                        sdscpylen(fuzz_string_mutant, fuzz_string, size);
+                    skip_mutation = 1;
+                }
+                else
+                {
+                    mut_duplicate_section(char_index, (char)i);
+                }
+            }
+            else if (i == MUTATION_THOUSANDIZE_BYTE)
+            {
+                argcount(1);
+                char_index[0] = random() % sdslen(fuzz_string_mutant);
+                mut_thousandize_byte(char_index);
+            }
+            else if (i == MUTATION_THOUSANDIZE_SUBSTRING)
+            {
+                argcount(2);
+                char_index[0] = random() % sdslen(fuzz_string_mutant);
+                char_index[1] =
+                    random() % (sdslen(fuzz_string_mutant) - char_index[0]) +
+                    char_index[0];
+                mut_thousandize_substring(char_index);
+            }
+            else if (i == MUTATION_INSERT_BYTE)
+            {
+                argcount(1);
+                char_index[0] = random() % sdslen(fuzz_string_mutant);
+                mut_insert_byte(char_index);
+            }
+            else if (i == MUTATION_INSERT_BYTE_MULTI)
+            {
+                argcount(1);
+                mut_insert_byte_multi(
+                    char_index, random() % (int)sdslen(fuzz_string_mutant));
+            }
+            else if (i == MUTATION_CHANGE_DELIMITER)
+            {
+                i = (int)section_seperator(char_index);
+                if (i == -1)
+                {
+                    recursive_mutation_count++;
+                    fuzz_string_mutant =
+                        sdscpylen(fuzz_string_mutant, fuzz_string, size);
+                    skip_mutation = 1;
+                }
+                else
+                {
+                    mut_change_delimiter(char_index, (char)i);
+                }
+            }
+            else if (i == MUTATION_CHANGE_SINGLE_DELIMITER)
+            {
+                i = (int)section_seperator(char_index);
+                if (i == -1)
+                {
+                    recursive_mutation_count++;
+                    fuzz_string_mutant =
+                        sdscpylen(fuzz_string_mutant, fuzz_string, size);
+                    skip_mutation = 1;
+                }
+                else
+                {
+                    mut_change_single_delimiter(char_index, (char)i);
+                }
+            }
+            // if ((int)sdslen(fuzz_string_mutant) > size)
+            // {
+            //     char_index =
+            //         realloc(char_index,
+            //                 (int)sizeof(int) *
+            //                 (int)sdslen(fuzz_string_mutant));
+            //     max_len = (int)sizeof(int) * (int)sdslen(fuzz_string_mutant);
+            // }
         }
-        else if (i == MUTATION_BOUNDARY)
+        if (!skip_mutation)
         {
-            extract_int_tmp = extract_int(fuzz_string_mutant);
-            char_index[0] = strstr(fuzz_string_mutant, extract_int_tmp) -
-                            fuzz_string_mutant;
-            char_index[1] = strlen(extract_int_tmp);
-            mut_boundary(char_index);
-            free(extract_int_tmp);
-        }
-        else if (i == MUTATION_SIGN)
-        {
-            extract_int_tmp = extract_int(fuzz_string_mutant);
-            char_index[0] = strstr(fuzz_string_mutant, extract_int_tmp) -
-                            fuzz_string_mutant;
-            char_index[1] = strlen(extract_int_tmp);
-            mut_sign(char_index);
-            free(extract_int_tmp);
-        }
-        else if (i == MUTATION_REPEAT)
-        {
-            mut_repeat_multi(char_index, 1);
-        }
-        else if (i == MUTATION_REPEAT_MULTI)
-        {
-            mut_repeat_multi(char_index, random() % 5);
-        }
-        else if (i == MUTATION_CASE)
-        {
-            mut_case_multi(char_index, 1);
-        }
-        else if (i == MUTATION_CASE_MULTI)
-        {
-            mut_case_multi(char_index, random() % 5);
-        }
-        else if (i == MUTATION_CORRUPTION)
-        {
-            char_index[0] = random() % sdslen(fuzz_string_mutant);
-            char_index[1] = random() % 5;
-            mut_corruption(char_index);
-        }
-        else if (i == MUTATION_REORDER_SECTION)
-        {
-            mut_reorder_section(char_index, section_seperator(char_index));
-        }
-        else if (i == MUTATION_REMOVE_SECTION)
-        {
-            mut_remove_section(char_index, section_seperator(char_index));
-        }
-        else if (i == MUTATION_DUPLICATE_SECTION)
-        {
-            mut_duplicate_section(char_index, section_seperator(char_index));
-        }
-        else if (i == MUTATION_THOUSANDIZE_BYTE)
-        {
-            char_index[0] = random() % sdslen(fuzz_string_mutant);
-            mut_thousandize_byte(char_index);
-        }
-        else if (i == MUTATION_THOUSANDIZE_SUBSTRING)
-        {
-            char_index[0] = random() % sdslen(fuzz_string_mutant);
-            char_index[1] =
-                random() % (sdslen(fuzz_string_mutant) - char_index[0]) +
-                char_index[0];
-            mut_thousandize_substring(char_index);
-        }
-        else if (i == MUTATION_INSERT_BYTE)
-        {
-            char_index[0] = random() % sdslen(fuzz_string_mutant);
-            mut_insert_byte(char_index);
-        }
-        else if (i == MUTATION_INSERT_BYTE_MULTI)
-        {
-            mut_insert_byte_multi(char_index,
-                                  random() % (int)sdslen(fuzz_string_mutant));
-        }
-        else if (i == MUTATION_CHANGE_DELIMITER)
-        {
-            mut_change_delimiter(char_index, section_seperator(char_index));
-        }
-        else if (i == MUTATION_CHANGE_SINGLE_DELIMITER)
-        {
-            mut_change_single_delimiter(char_index,
-                                        section_seperator(char_index));
-        }
-        write(1 + 2 * (strcmp(outputfile, "") != 0), fuzz_string_mutant,
-              sdslen(fuzz_string_mutant));
-        if ((int)sdslen(fuzz_string_mutant) > size)
-        {
-            char_index = realloc(
-                char_index, (int)sizeof(int) * (int)sdslen(fuzz_string_mutant));
-            max_len = (int)sizeof(int) * (int)sdslen(fuzz_string_mutant);
-        }
-        if (delay != 0)
-        {
-            usleep(delay);
+            write(1 + 2 * (strcmp(outputfile, "") != 0), fuzz_string_mutant,
+                  sdslen(fuzz_string_mutant));
+            if (delay != 0)
+            {
+                usleep(delay);
+            }
         }
     }
 
+exit:
     if (strcmp(outputfile, "") != 0)
     {
         fclose(fptr);
