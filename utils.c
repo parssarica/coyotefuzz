@@ -21,23 +21,30 @@ void help()
     logo();
     printf("coyotefuzz <OPTIONS>\n\n");
     printf("Options:\n");
-    printf("    -h / --help      Shows this help message and exit\n");
-    printf("    -V / --version   Shows version\n");
-    printf("    -s / --string    Sets the string that program will work on\n");
     printf(
-        "    -f / --file      Reads the string that program will work on from "
-        "a file\n");
-    printf("    -n / --number    Sets how many times does program mutate the "
+        "    -h / --help                   Shows this help message and exit\n");
+    printf("    -V / --version                Shows version\n");
+    printf("    -s / --string                 Sets the string that program "
+           "will work on\n");
+    printf("    -f / --file                   Reads the string that program "
+           "will work on from "
+           "a file\n");
+    printf("    -n / --number                 Sets how many times does program "
+           "mutate the "
            "string\n");
-    printf("    -o / --output    Sets which file to write the mutated outputs "
+    printf("    -o / --output                 Sets which file to write the "
+           "mutated outputs "
            "(Default: stdout)\n");
-    printf("    -m / --mutations Sets which mutations will coyotefuzz use "
+    printf("    -m / --mutations              Sets which mutations will "
+           "coyotefuzz use "
            "(Default: All)\n");
-    printf("    -d / --delay     Sets how many milliseconeds to wait after "
+    printf("    -d / --delay                  Sets how many milliseconeds to "
+           "wait after "
            "every output (Default: No delay)\n");
-    printf("    --help-mutations Shows available mutations\n");
-    printf("    --seed           Sets the seed of random\n");
-    printf("    --strip          Strips the string\n");
+    printf("    --help-mutations              Shows available mutations\n");
+    printf("    --disable-recursive-mutations Shows available mutations\n");
+    printf("    --seed                        Sets the seed of random\n");
+    printf("    --strip                       Strips the string\n");
 }
 
 void help_mutations()
@@ -97,6 +104,14 @@ void help_mutations()
            "something different for each instance\n");
     printf("\t32- Change single delimiter\t\tChanges the delimiter of string "
            "with same delimiter for each instance\n");
+    printf("\t33- XOR byte\t\t\t\tXORs a random byte\n");
+    printf("\t34- XOR byte multi\t\t\tXORs several random bytes\n");
+    printf("\t35- AND byte\t\t\t\tANDs a random byte\n");
+    printf("\t36- AND byte multi\t\t\tANDs several random bytes\n");
+    printf("\t37- NOT byte\t\t\t\tNOTs a random byte\n");
+    printf("\t38- NOT byte multi\t\t\tNOTs several random bytes\n");
+    printf("\t39- OR byte\t\t\t\tORs a random byte\n");
+    printf("\t40- OR byte multi\t\t\tORs several random bytes\n");
 }
 
 void version()

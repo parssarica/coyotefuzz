@@ -27,18 +27,20 @@ int main(int argc, char *argv[])
 {
     int opt, option_index;
 
-    struct option long_options[] = {{"help", no_argument, NULL, 'h'},
-                                    {"version", no_argument, NULL, 'V'},
-                                    {"help-mutations", no_argument, NULL, 0},
-                                    {"string", required_argument, NULL, 's'},
-                                    {"file", required_argument, NULL, 'f'},
-                                    {"seed", required_argument, NULL, 0},
-                                    {"number", required_argument, NULL, 'n'},
-                                    {"mutations", required_argument, NULL, 'm'},
-                                    {"output", required_argument, NULL, 'o'},
-                                    {"delay", required_argument, NULL, 'd'},
-                                    {"strip", no_argument, NULL, 0},
-                                    {NULL, 0, NULL, 0}};
+    struct option long_options[] = {
+        {"help", no_argument, NULL, 'h'},
+        {"version", no_argument, NULL, 'V'},
+        {"help-mutations", no_argument, NULL, 0},
+        {"disable-recursive-mutations", no_argument, NULL, 0},
+        {"string", required_argument, NULL, 's'},
+        {"file", required_argument, NULL, 'f'},
+        {"seed", required_argument, NULL, 0},
+        {"number", required_argument, NULL, 'n'},
+        {"mutations", required_argument, NULL, 'm'},
+        {"output", required_argument, NULL, 'o'},
+        {"delay", required_argument, NULL, 'd'},
+        {"strip", no_argument, NULL, 0},
+        {NULL, 0, NULL, 0}};
 
     sds fuzz_string = sdsempty();
     fuzz_string_mutant = sdsempty();
@@ -52,6 +54,7 @@ int main(int argc, char *argv[])
     int k = 0;
     int skip_mutation = 0;
     int recursive_mutation_count = 0;
+    int recursive_mutation_available = 1;
     int recursive_mutation_counter = 0;
     int delay = 0;
     int mutation_available = 0;
@@ -177,6 +180,11 @@ int main(int argc, char *argv[])
             {
                 delay = atoi(optarg) * 1000;
             }
+            else if (strcmp(long_options[option_index].name,
+                            "disable-recursive-mutations") == 0)
+            {
+                recursive_mutation_available = 0;
+            }
             // long_options[option_index].name -> Long argument name
         }
     }
@@ -221,7 +229,7 @@ int main(int argc, char *argv[])
     {
         fuzz_string_mutant = sdscpylen(fuzz_string_mutant, fuzz_string, size);
         recursive_mutation_count = random() % 4;
-        if (recursive_mutation_count == 0)
+        if (recursive_mutation_count == 0 & recursive_mutation_available)
         {
             recursive_mutation_count = random() % 9 + 2;
         }
@@ -515,6 +523,70 @@ int main(int argc, char *argv[])
                 {
                     mut_change_single_delimiter(char_index, (char)i);
                 }
+            }
+            else if (i == MUTATION_XOR)
+            {
+                argcount(1);
+                char_index[0] = random() % sdslen(fuzz_string_mutant);
+                mut_xor(char_index, mut_byteoverwrite());
+            }
+            else if (i == MUTATION_XOR_MULTI)
+            {
+                i = random() % sdslen(fuzz_string_mutant);
+                argcount(i);
+                for (k = 0; k < i; k++)
+                {
+                    char_index[k] = random() % sdslen(fuzz_string_mutant);
+                }
+                mut_xor_multi(char_index, i);
+            }
+            else if (i == MUTATION_AND)
+            {
+                argcount(1);
+                char_index[0] = random() % sdslen(fuzz_string_mutant);
+                mut_and(char_index, mut_byteoverwrite());
+            }
+            else if (i == MUTATION_AND_MULTI)
+            {
+                i = random() % sdslen(fuzz_string_mutant);
+                argcount(i);
+                for (k = 0; k < i; k++)
+                {
+                    char_index[k] = random() % sdslen(fuzz_string_mutant);
+                }
+                mut_and_multi(char_index, i);
+            }
+            else if (i == MUTATION_NOT)
+            {
+                argcount(1);
+                char_index[0] = random() % sdslen(fuzz_string_mutant);
+                mut_not(char_index);
+            }
+            else if (i == MUTATION_NOT_MULTI)
+            {
+                i = random() % sdslen(fuzz_string_mutant);
+                argcount(i);
+                for (k = 0; k < i; k++)
+                {
+                    char_index[k] = random() % sdslen(fuzz_string_mutant);
+                }
+                mut_not_multi(char_index, i);
+            }
+            else if (i == MUTATION_OR)
+            {
+                argcount(1);
+                char_index[0] = random() % sdslen(fuzz_string_mutant);
+                mut_or(char_index, mut_byteoverwrite());
+            }
+            else if (i == MUTATION_OR_MULTI)
+            {
+                i = random() % sdslen(fuzz_string_mutant);
+                argcount(i);
+                for (k = 0; k < i; k++)
+                {
+                    char_index[k] = random() % sdslen(fuzz_string_mutant);
+                }
+                mut_or_multi(char_index, i);
             }
             // if ((int)sdslen(fuzz_string_mutant) > size)
             // {

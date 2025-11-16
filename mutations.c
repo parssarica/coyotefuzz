@@ -827,3 +827,62 @@ void mut_change_single_delimiter(int *char_indexes, char delimiter)
     free(length);
     sdsfree(newstring);
 }
+
+void mut_xor(int *char_indexes, int value)
+{
+    fuzz_string_mutant[char_indexes[0]] =
+        fuzz_string_mutant[char_indexes[0]] ^ value;
+}
+
+void mut_xor_multi(int *char_indexes, int amount)
+{
+    for (int i = 0; i < amount; i++)
+    {
+        fuzz_string_mutant[char_indexes[i]] =
+            fuzz_string_mutant[char_indexes[i]] ^ mut_byteoverwrite();
+    }
+}
+
+void mut_and(int *char_indexes, int value)
+{
+    fuzz_string_mutant[char_indexes[0]] =
+        fuzz_string_mutant[char_indexes[0]] & value;
+}
+
+void mut_and_multi(int *char_indexes, int amount)
+{
+    for (int i = 0; i < amount; i++)
+    {
+        fuzz_string_mutant[char_indexes[i]] =
+            fuzz_string_mutant[char_indexes[i]] & mut_byteoverwrite();
+    }
+}
+
+void mut_not(int *char_indexes)
+{
+    fuzz_string_mutant[char_indexes[0]] = ~fuzz_string_mutant[char_indexes[0]];
+}
+
+void mut_not_multi(int *char_indexes, int amount)
+{
+    for (int i = 0; i < amount; i++)
+    {
+        fuzz_string_mutant[char_indexes[i]] =
+            ~fuzz_string_mutant[char_indexes[i]];
+    }
+}
+
+void mut_or(int *char_indexes, int value)
+{
+    fuzz_string_mutant[char_indexes[0]] =
+        fuzz_string_mutant[char_indexes[0]] | value;
+}
+
+void mut_or_multi(int *char_indexes, int amount)
+{
+    for (int i = 0; i < amount; i++)
+    {
+        fuzz_string_mutant[char_indexes[i]] =
+            fuzz_string_mutant[char_indexes[i]] | mut_byteoverwrite();
+    }
+}
