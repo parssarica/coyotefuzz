@@ -248,27 +248,23 @@ void mut_sign(int *char_indexes)
 void mut_repeat(int *char_indexes)
 {
     sds newstring = sdsempty();
-    char byte[2];
-    byte[1] = 0;
+    sds repeatedstring = sdsempty();
     int i = 0;
-    for (int j = 0; j < char_indexes[2]; j++)
+    for (i = 0; i < char_indexes[2]; i++)
     {
-        for (i = char_indexes[0]; i < char_indexes[1]; i++)
-        {
-            byte[0] = fuzz_string_mutant[i];
-            newstring = sdscatlen(newstring, byte, 1);
-        }
+        repeatedstring =
+            sdscatlen(repeatedstring, fuzz_string_mutant + char_indexes[0],
+                      char_indexes[1] - char_indexes[0]);
     }
-    for (i = 0; i < (int)sdslen(newstring); i++)
-    {
-        duplicate_byte(&fuzz_string_mutant, char_indexes[0]);
-    }
-    for (i = 0; i < (int)sdslen(newstring); i++)
-    {
-        fuzz_string_mutant[i + char_indexes[0]] = newstring[i];
-    }
+    newstring = sdscatlen(newstring, fuzz_string_mutant, char_indexes[0]);
+    newstring = sdscatsds(newstring, repeatedstring);
+    newstring = sdscatlen(newstring, fuzz_string_mutant + char_indexes[1],
+                          sdslen(fuzz_string_mutant) - char_indexes[1]);
+    fuzz_string_mutant =
+        sdscpylen(fuzz_string_mutant, newstring, sdslen(newstring));
 
     sdsfree(newstring);
+    sdsfree(repeatedstring);
 }
 
 void mut_repeat_multi(int *char_indexes, int count)
@@ -627,11 +623,8 @@ void mut_thousandize_byte(int *char_indexes)
     }
     newstring = sdscatlen(newstring, fuzz_string_mutant, byte_number);
     newstring = sdscatsds(newstring, thousandize_byte);
-    for (i = byte_number + 1; i < (int)sdslen(fuzz_string_mutant); i++)
-    {
-        byte_str[0] = fuzz_string_mutant[i];
-        newstring = sdscatlen(newstring, byte_str, 1);
-    }
+    newstring = sdscatlen(newstring, fuzz_string_mutant + byte_number + 1,
+                          sdslen(fuzz_string_mutant) - byte_number - 1);
 
     fuzz_string_mutant =
         sdscpylen(fuzz_string_mutant, newstring, sdslen(newstring));
@@ -660,11 +653,8 @@ void mut_thousandize_substring(int *char_indexes)
     }
     newstring = sdscatlen(newstring, fuzz_string_mutant, byte_number);
     newstring = sdscatsds(newstring, thousandize_byte);
-    for (i = byte_number + 1; i < (int)sdslen(fuzz_string_mutant); i++)
-    {
-        byte_str[0] = fuzz_string_mutant[i];
-        newstring = sdscatlen(newstring, byte_str, 1);
-    }
+    newstring = sdscatlen(newstring, fuzz_string_mutant + byte_number + 1,
+                          sdslen(fuzz_string_mutant) - byte_number - 1);
 
     fuzz_string_mutant =
         sdscpylen(fuzz_string_mutant, newstring, sdslen(newstring));

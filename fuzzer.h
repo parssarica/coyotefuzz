@@ -42,6 +42,11 @@
 #define MUTATION_OR 38
 #define MUTATION_OR_MULTI 39
 
+#define TYPE_AUTO 0
+#define TYPE_STDOUT 1
+#define TYPE_FILE 2
+#define TYPE_TCP 3
+
 extern sds fuzz_string_mutant;
 
 int mut_bitflip(char, int);
@@ -91,6 +96,10 @@ void duplicate_byte(sds *, int);
 void logo();
 void help();
 void help_mutations();
+void help_types();
 sds extract_int(char *);
 int section_seperator(int *);
 int *argcount(int);
+int send_tcp(sds);
+int sock_set(sds);
+void close_sock(void);

@@ -32,7 +32,7 @@ void help()
     printf("    -n / --number                 Sets how many times does program "
            "mutate the "
            "string\n");
-    printf("    -o / --output                 Sets which file to write the "
+    printf("    -o / --output                 Sets where to write the "
            "mutated outputs "
            "(Default: stdout)\n");
     printf("    -m / --mutations              Sets which mutations will "
@@ -41,8 +41,11 @@ void help()
     printf("    -d / --delay                  Sets how many milliseconeds to "
            "wait after "
            "every output (Default: No delay)\n");
+    printf("    -t / --type                   Sets the type of output "
+           "(Default: stdout)\n");
     printf("    --help-mutations              Shows available mutations\n");
-    printf("    --disable-recursive-mutations Shows available mutations\n");
+    printf("    --help-types                  Shows available types\n");
+    printf("    --disable-recursive-mutations Disables recursive mutations\n");
     printf("    --seed                        Sets the seed of random\n");
     printf("    --strip                       Strips the string\n");
 }
@@ -114,6 +117,20 @@ void help_mutations()
     printf("\t40- OR byte multi\t\t\tORs several random bytes\n");
 }
 
+void help_types()
+{
+    logo();
+    printf("coyotefuzz --help-types\n\n");
+    printf("\t0- Auto\t\t\t\tIf no type is specified and something is written "
+           "on output, then its type will be guessed.\n");
+    printf("\t1- STDOUT\t\t\tWrite the mutated strings to stdout. (Default "
+           "one)\n");
+    printf("\t2- File\t\t\t\tWrite the mutated strings to a file.\n");
+    printf("\t3- TCP\t\t\t\tSend the mutated strings to a TCP server.\n");
+    printf("\t4- TCP Server\t\t\tSend the mutated strings to client over "
+           "TCP.\n");
+}
+
 void version()
 {
     logo();
@@ -144,20 +161,11 @@ void duplicate_byte(sds *string, int byte)
 {
     sds res = sdsempty();
     char tmp[2];
-    int i = 0;
     tmp[1] = 0;
-    for (i = 0; i <= byte; i++)
-    {
-        tmp[0] = (*string)[i];
-        res = sdscatlen(res, tmp, 1);
-    }
+    res = sdscatlen(res, *string, byte);
     tmp[0] = (*string)[byte];
     res = sdscatlen(res, tmp, 1);
-    for (i = byte + 1; i < (int)sdslen(*string); i++)
-    {
-        tmp[0] = (*string)[i];
-        res = sdscatlen(res, tmp, 1);
-    }
+    res = sdscatlen(res, *string + byte, sdslen(*string) - byte);
     *string = sdscpylen(*string, res, sdslen(res));
     sdsfree(res);
 }

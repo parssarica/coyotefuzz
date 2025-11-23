@@ -1,5 +1,6 @@
 #include "fuzzer.h"
 #include "sds.h"
+#include <fcntl.h>
 #include <getopt.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -9,7 +10,7 @@
 
 sds fuzz_string_mutant = NULL;
 int *char_index = NULL;
-int max_len = -1;
+int max_len = 1;
 
 int *argcount(int argument_count)
 {
@@ -39,13 +40,15 @@ int main(int argc, char *argv[])
         {"mutations", required_argument, NULL, 'm'},
         {"output", required_argument, NULL, 'o'},
         {"delay", required_argument, NULL, 'd'},
+        {"type", required_argument, NULL, 't'},
+        {"help-types", no_argument, NULL, 0},
         {"strip", no_argument, NULL, 0},
         {NULL, 0, NULL, 0}};
 
     sds fuzz_string = sdsempty();
     fuzz_string_mutant = sdsempty();
     sds mutations_str = sdsempty();
-    sds outputfile = sdsempty();
+    sds output = sdsempty();
     sds *tokens;
     int seed = -1;
     int number = 1;
@@ -60,12 +63,14 @@ int main(int argc, char *argv[])
     int mutation_available = 0;
     int strip = 0;
     int *mutations = NULL;
+    int type = 0;
     char *buf = NULL;
     sds extract_int_tmp;
     long size;
+    int fd;
     FILE *fptr = NULL;
 
-    while ((opt = getopt_long(argc, argv, "hVs:n:f:m:o:d:", long_options,
+    while ((opt = getopt_long(argc, argv, "hVs:n:f:m:o:d:t:", long_options,
                               &option_index)) != -1)
     {
         switch (opt)
@@ -119,10 +124,13 @@ int main(int argc, char *argv[])
             sdsfreesplitres(tokens, mutation_available);
             break;
         case 'o':
-            outputfile = sdscpy(outputfile, optarg);
+            output = sdscpy(output, optarg);
             break;
         case 'd':
             delay = atoi(optarg) * 1000;
+            break;
+        case 't':
+            type = atoi(optarg);
             break;
         case 0:
             if (strcmp(long_options[option_index].name, "help") == 0)
@@ -139,6 +147,11 @@ int main(int argc, char *argv[])
                             "help-mutations") == 0)
             {
                 help_mutations();
+                goto exit;
+            }
+            else if (strcmp(long_options[option_index].name, "help-types") == 0)
+            {
+                help_types();
                 goto exit;
             }
             else if (strcmp(long_options[option_index].name, "string") == 0)
@@ -172,9 +185,9 @@ int main(int argc, char *argv[])
                 mutation_available = i;
                 sdsfreesplitres(tokens, mutation_available);
             }
-            else if (strcmp(long_options[option_index].name, "strip") == 0)
+            else if (strcmp(long_options[option_index].name, "output") == 0)
             {
-                outputfile = sdscpy(outputfile, optarg);
+                output = sdscpy(output, optarg);
             }
             else if (strcmp(long_options[option_index].name, "delay") == 0)
             {
@@ -220,16 +233,21 @@ int main(int argc, char *argv[])
     }
 
     // char_index = malloc(sizeof(int) * (size_t)sdslen(fuzz_string));
-    char_index = malloc(0);
-    if (strcmp(outputfile, "") != 0)
+    char_index = malloc(sizeof(int));
+    if (strcmp(output, "") != 0 && type == TYPE_FILE)
     {
-        fptr = fopen(outputfile, "wb");
+        fd = open(output, O_WRONLY | O_CREAT | O_TRUNC, 0644);
     }
+    if (type == TYPE_TCP)
+    {
+        sock_set(output);
+    }
+
     for (j = 0; j < number; j++)
     {
         fuzz_string_mutant = sdscpylen(fuzz_string_mutant, fuzz_string, size);
         recursive_mutation_count = random() % 4;
-        if (recursive_mutation_count == 0 & recursive_mutation_available)
+        if (recursive_mutation_count == 0 && recursive_mutation_available)
         {
             recursive_mutation_count = random() % 9 + 2;
         }
@@ -599,8 +617,18 @@ int main(int argc, char *argv[])
         }
         if (!skip_mutation)
         {
-            write(1 + 2 * (strcmp(outputfile, "") != 0), fuzz_string_mutant,
-                  sdslen(fuzz_string_mutant));
+            if (type == TYPE_STDOUT)
+            {
+                write(1, fuzz_string_mutant, sdslen(fuzz_string_mutant));
+            }
+            else if (type == TYPE_FILE)
+            {
+                write(fd, fuzz_string_mutant, sdslen(fuzz_string_mutant));
+            }
+            else if (type == TYPE_TCP)
+            {
+                send_tcp(fuzz_string_mutant);
+            }
             if (delay != 0)
             {
                 usleep(delay);
@@ -609,14 +637,19 @@ int main(int argc, char *argv[])
     }
 
 exit:
-    if (strcmp(outputfile, "") != 0)
+    if (strcmp(output, "") != 0 && type == TYPE_FILE)
     {
-        fclose(fptr);
+        close(fd);
+    }
+
+    if (type == TYPE_TCP)
+    {
+        close_sock();
     }
     sdsfree(fuzz_string);
     sdsfree(fuzz_string_mutant);
     sdsfree(mutations_str);
-    sdsfree(outputfile);
+    sdsfree(output);
     free(char_index);
     free(mutations);
     return 0;
