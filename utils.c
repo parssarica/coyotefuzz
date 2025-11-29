@@ -4,7 +4,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-void logo()
+void logo(void)
 {
     printf("                          _____     ________                 \n");
     printf("_________________  _________  /________  __/___  ____________\n");
@@ -16,7 +16,7 @@ void logo()
     printf("            /____/                                           \n\n");
 }
 
-void help()
+void help(void)
 {
     logo();
     printf("coyotefuzz <OPTIONS>\n\n");
@@ -50,7 +50,7 @@ void help()
     printf("    --strip                       Strips the string\n");
 }
 
-void help_mutations()
+void help_mutations(void)
 {
     logo();
     printf("coyotefuzz --help-mutations\n\n");
@@ -117,7 +117,7 @@ void help_mutations()
     printf("\t40- OR byte multi\t\t\tORs several random bytes\n");
 }
 
-void help_types()
+void help_types(void)
 {
     logo();
     printf("coyotefuzz --help-types\n\n");
@@ -131,7 +131,7 @@ void help_types()
            "TCP.\n");
 }
 
-void version()
+void version(void)
 {
     logo();
     printf("v%s\n", VERSION);
@@ -140,19 +140,8 @@ void version()
 void remove_byte(sds *string, int byte)
 {
     sds res = sdsempty();
-    char tmp[2];
-    int i = 0;
-    tmp[1] = 0;
-    for (i = 0; i < byte; i++)
-    {
-        tmp[0] = (*string)[i];
-        res = sdscatlen(res, tmp, 1);
-    }
-    for (i = byte + 1; i < (int)sdslen(*string); i++)
-    {
-        tmp[0] = (*string)[i];
-        res = sdscatlen(res, tmp, 1);
-    }
+    res = sdscatlen(res, *string, byte);
+    res = sdscatlen(res, *string + byte + 1, sdslen(*string) - byte - 1);
     *string = sdscpylen(*string, res, sdslen(res));
     sdsfree(res);
 }
@@ -212,17 +201,17 @@ sds extract_int(char *string)
     return num1;
 }
 
-int section_seperator(int *char_indexes)
+int section_seperator(size_t *char_indexes)
 {
     char *delims = " ,;\n\t\x00\x7f\xff|(){}[]\\/*-+";
     sds delims2 = sdsempty();
     char delim[2];
     delim[1] = 0;
     sds *tokens;
-    int i, j, k, l;
+    int i, j, k, l, skip_count = 0;
     for (i = 0; i < 20; i++)
     {
-        for (j = 0; j < (int)sdslen(fuzz_string_mutant); j++)
+        for (j = 1; j < (int)sdslen(fuzz_string_mutant) - 1; j++)
         {
             if (fuzz_string_mutant[j] == delims[i])
             {
@@ -230,6 +219,7 @@ int section_seperator(int *char_indexes)
                 if (strstr(delims2, delim) == NULL)
                 {
                     delims2 = sdscatlen(delims2, delim, 1);
+                    break;
                 }
             }
         }
@@ -248,11 +238,20 @@ int section_seperator(int *char_indexes)
     l = 0;
     for (j = 0; j < i; j++)
     {
-        char_indexes[++k] = l;
-        // strstr(fuzz_string_mutant, tokens[j]) - fuzz_string_mutant;
-        char_indexes[++k] = sdslen(tokens[j]);
-        l += sdslen(tokens[j]);
+        if (sdslen(tokens[j]) != 0)
+        {
+            char_indexes[++k] = l;
+            // strstr(fuzz_string_mutant, tokens[j]) - fuzz_string_mutant;
+            char_indexes[++k] = sdslen(tokens[j]);
+            l += sdslen(tokens[j]);
+        }
+        else
+        {
+            skip_count++;
+        }
     }
+
+    char_indexes[0] -= skip_count;
 
     sdsfreesplitres(tokens, i);
     sdsfree(delims2);

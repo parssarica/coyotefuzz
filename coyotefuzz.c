@@ -9,19 +9,26 @@
 #include <unistd.h>
 
 sds fuzz_string_mutant = NULL;
-int *char_index = NULL;
-int max_len = 1;
+size_t *char_index = NULL;
+size_t max_len = 1;
 
-int *argcount(int argument_count)
+size_t *argcount(size_t argument_count)
 {
     if (argument_count > max_len)
     {
-        char_index = realloc(char_index, sizeof(int) * argument_count);
+        char_index = realloc(char_index, sizeof(size_t) * argument_count);
         max_len = argument_count;
-        memset(char_index, 0, max_len * sizeof(int));
+        memset(char_index, 0, max_len * sizeof(size_t));
     }
 
     return char_index;
+}
+
+int compare_ints(const void *a, const void *b)
+{
+    int ia = *(const int *)a;
+    int ib = *(const int *)b;
+    return (ia > ib) - (ia < ib);
 }
 
 int main(int argc, char *argv[])
@@ -233,7 +240,7 @@ int main(int argc, char *argv[])
     }
 
     // char_index = malloc(sizeof(int) * (size_t)sdslen(fuzz_string));
-    char_index = malloc(sizeof(int));
+    char_index = malloc(sizeof(size_t));
     if (strcmp(output, "") != 0 && type == TYPE_FILE)
     {
         fd = open(output, O_WRONLY | O_CREAT | O_TRUNC, 0644);
@@ -322,9 +329,11 @@ int main(int argc, char *argv[])
                 argcount(i);
                 for (k = 0; k < i; k++)
                 {
-                    char_index[k] = random() % (sdslen(fuzz_string_mutant) - k);
+                    char_index[k] = random() % sdslen(fuzz_string_mutant);
                 }
-                mut_removebyte_multi(&char_index, i);
+
+                qsort(char_index, i, sizeof(int), compare_ints);
+                mut_removebyte_multi(char_index, i);
             }
             else if (i == MUTATION_DUPLICATEBYTE)
             {
@@ -339,7 +348,9 @@ int main(int argc, char *argv[])
                 {
                     char_index[k] = random() % sdslen(fuzz_string_mutant);
                 }
-                mut_duplicatebyte_multi(&char_index, i);
+
+                qsort(char_index, i, sizeof(int), compare_ints);
+                mut_duplicatebyte_multi(char_index, i);
             }
             else if (i == MUTATION_SWAPBYTE)
             {
@@ -397,20 +408,28 @@ int main(int argc, char *argv[])
             {
                 argcount(2);
                 extract_int_tmp = extract_int(fuzz_string_mutant);
-                char_index[0] = strstr(fuzz_string_mutant, extract_int_tmp) -
-                                fuzz_string_mutant;
-                char_index[1] = sdslen(extract_int_tmp);
-                mut_boundary(char_index);
+                if (strcmp(extract_int_tmp, ""))
+                {
+                    char_index[0] =
+                        strstr(fuzz_string_mutant, extract_int_tmp) -
+                        fuzz_string_mutant;
+                    char_index[1] = sdslen(extract_int_tmp);
+                    mut_boundary(char_index);
+                }
                 sdsfree(extract_int_tmp);
             }
             else if (i == MUTATION_SIGN)
             {
                 argcount(2);
                 extract_int_tmp = extract_int(fuzz_string_mutant);
-                char_index[0] = strstr(fuzz_string_mutant, extract_int_tmp) -
-                                fuzz_string_mutant;
-                char_index[1] = sdslen(extract_int_tmp);
-                mut_sign(char_index);
+                if (strcmp(extract_int_tmp, ""))
+                {
+                    char_index[0] =
+                        strstr(fuzz_string_mutant, extract_int_tmp) -
+                        fuzz_string_mutant;
+                    char_index[1] = char_index[0] + sdslen(extract_int_tmp) - 1;
+                    mut_sign(char_index);
+                }
                 sdsfree(extract_int_tmp);
             }
             else if (i == MUTATION_REPEAT)
@@ -458,7 +477,7 @@ int main(int argc, char *argv[])
             else if (i == MUTATION_REMOVE_SECTION)
             {
                 i = (int)section_seperator(char_index);
-                if (i == -1)
+                if (i == -1 || char_index[0] == 0)
                 {
                     recursive_mutation_count++;
                     fuzz_string_mutant =
@@ -508,9 +527,15 @@ int main(int argc, char *argv[])
             }
             else if (i == MUTATION_INSERT_BYTE_MULTI)
             {
-                argcount(1);
-                mut_insert_byte_multi(
-                    char_index, random() % (int)sdslen(fuzz_string_mutant));
+                i = random() % sdslen(fuzz_string_mutant);
+                argcount(i);
+                for (k = 0; k < i; k++)
+                {
+                    char_index[k] = random() % sdslen(fuzz_string_mutant);
+                }
+
+                qsort(char_index, i, sizeof(int), compare_ints);
+                mut_insert_byte_multi(char_index, i);
             }
             else if (i == MUTATION_CHANGE_DELIMITER)
             {
