@@ -1,3 +1,8 @@
+/*
+Pars SARICA
+2025-10-31
+*/
+
 #include "fuzzer.h"
 #include "sds.h"
 #include <stdio.h>

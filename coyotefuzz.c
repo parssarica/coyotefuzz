@@ -1,3 +1,8 @@
+/*
+Pars SARICA
+2025-10-31
+*/
+
 #include "fuzzer.h"
 #include "sds.h"
 #include <fcntl.h>
@@ -75,8 +80,9 @@ int main(int argc, char *argv[])
     int type = 0;
     char *buf = NULL;
     sds extract_int_tmp;
-    long size;
-    int fd;
+    long size = 0;
+    int fd = 0;
+    int stdout_fd = fileno(stdout);
     FILE *fptr = NULL;
 
     while ((opt = getopt_long(argc, argv, "hVs:n:f:m:o:d:t:", long_options,
@@ -659,7 +665,8 @@ int main(int argc, char *argv[])
         {
             if (type == TYPE_STDOUT)
             {
-                write(1, fuzz_string_mutant, sdslen(fuzz_string_mutant));
+                write(stdout_fd, fuzz_string_mutant,
+                      sdslen(fuzz_string_mutant));
             }
             else if (type == TYPE_FILE)
             {

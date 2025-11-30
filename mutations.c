@@ -1,3 +1,8 @@
+/*
+Pars SARICA
+2025-10-31
+*/
+
 #include "fuzzer.h"
 #include "sds.h"
 #include <stdio.h>
@@ -79,7 +84,7 @@ void mut_duplicatebyte_multi(size_t *char_indexes, size_t char_count)
     for (i = 0; i < sdslen(fuzz_string_mutant); i++)
     {
         x[i2++] = fuzz_string_mutant[i];
-        while (i == char_indexes[j])
+        while (j < char_count && i == char_indexes[j])
         {
             x[i2++] = fuzz_string_mutant[i];
             j++;
@@ -371,6 +376,10 @@ void mut_case_multi(size_t *char_indexes, int count)
                 {
                     char_indexes[1]--;
                 }
+            }
+            else
+            {
+                char_indexes[0]--;
             }
         }
         mut_case(char_indexes);

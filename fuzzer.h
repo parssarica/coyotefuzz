@@ -1,3 +1,8 @@
+/*
+Pars SARICA
+2025-10-31
+*/
+
 #include "sds.h"
 #define VERSION "1.0"
 #define MUTATION_COUNT 40
