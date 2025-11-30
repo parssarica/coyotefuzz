@@ -40,6 +40,7 @@ int main(int argc, char *argv[])
         {"version", no_argument, NULL, 'V'},
         {"help-mutations", no_argument, NULL, 0},
         {"disable-recursive-mutations", no_argument, NULL, 0},
+        {"allow-big-mutations", no_argument, NULL, 0},
         {"string", required_argument, NULL, 's'},
         {"file", required_argument, NULL, 'f'},
         {"seed", required_argument, NULL, 0},
@@ -66,6 +67,7 @@ int main(int argc, char *argv[])
     int recursive_mutation_count = 0;
     int recursive_mutation_available = 1;
     int recursive_mutation_counter = 0;
+    int allow_big_mutations = 0;
     int delay = 0;
     int mutation_available = 0;
     int strip = 0;
@@ -205,6 +207,11 @@ int main(int argc, char *argv[])
             {
                 recursive_mutation_available = 0;
             }
+            else if (strcmp(long_options[option_index].name,
+                            "allow-big-mutations") == 0)
+            {
+                allow_big_mutations = 1;
+            }
             // long_options[option_index].name -> Long argument name
         }
     }
@@ -232,15 +239,23 @@ int main(int argc, char *argv[])
     if (mutations == NULL)
     {
         mutations = malloc(sizeof(int) * MUTATION_COUNT);
-        mutation_available = MUTATION_COUNT;
+        mutation_available = MUTATION_COUNT - (2 * (!allow_big_mutations));
         for (i = 0; i < MUTATION_COUNT; i++)
         {
-            mutations[i] = i;
+            if (allow_big_mutations)
+                mutations[i] = i;
+            else if (!(i == MUTATION_THOUSANDIZE_BYTE ||
+                       i == MUTATION_THOUSANDIZE_SUBSTRING))
+                mutations[i] = i;
         }
     }
 
     // char_index = malloc(sizeof(int) * (size_t)sdslen(fuzz_string));
     char_index = malloc(sizeof(size_t));
+    if (type == TYPE_AUTO)
+    {
+        type = auto_detect_type(output);
+    }
     if (strcmp(output, "") != 0 && type == TYPE_FILE)
     {
         fd = open(output, O_WRONLY | O_CREAT | O_TRUNC, 0644);
@@ -253,7 +268,7 @@ int main(int argc, char *argv[])
     for (j = 0; j < number; j++)
     {
         fuzz_string_mutant = sdscpylen(fuzz_string_mutant, fuzz_string, size);
-        recursive_mutation_count = random() % 4;
+        recursive_mutation_count = random() % 10;
         if (recursive_mutation_count == 0 && recursive_mutation_available)
         {
             recursive_mutation_count = random() % 9 + 2;

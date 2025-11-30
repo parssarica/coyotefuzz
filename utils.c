@@ -46,6 +46,8 @@ void help(void)
     printf("    --help-mutations              Shows available mutations\n");
     printf("    --help-types                  Shows available types\n");
     printf("    --disable-recursive-mutations Disables recursive mutations\n");
+    printf("    --allow-big-mutations         Enables mutations thousandize "
+           "byte and thousandize substring\n");
     printf("    --seed                        Sets the seed of random\n");
     printf("    --strip                       Strips the string\n");
 }
@@ -256,4 +258,28 @@ int section_seperator(size_t *char_indexes)
     sdsfreesplitres(tokens, i);
     sdsfree(delims2);
     return (int)delim[0];
+}
+
+int auto_detect_type(char *output)
+{
+    size_t i;
+    if (!strcmp(output, ""))
+        return TYPE_STDOUT;
+
+    for (i = 0; i < strlen(output); i++)
+    {
+        if (!((output[i] >= 0x30 && output[i] <= 0x39) || output[i] == '.' ||
+              output[i] == ':'))
+        {
+            break;
+        }
+    }
+
+    if (strstr(output, ".") == NULL)
+        return TYPE_FILE;
+
+    if (i == strlen(output))
+        return TYPE_TCP;
+
+    return TYPE_FILE;
 }

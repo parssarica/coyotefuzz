@@ -104,3 +104,4 @@ int send_tcp(sds);
 int sock_set(sds);
 int compare_ints(const void *, const void *);
 void close_sock(void);
+int auto_detect_type(char *);

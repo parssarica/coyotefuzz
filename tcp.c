@@ -27,11 +27,12 @@ int sock_set(sds output)
     tokens = sdssplitlen(output, sdslen(output), ":", 1, &count);
     if (count != 2)
     {
-        return -1;
+        port = 80;
     }
 
     ip = sdscpylen(ip, tokens[0], sdslen(tokens[0]));
-    port = atoi(tokens[1]);
+    if (count == 2)
+        port = atoi(tokens[1]);
     sdsfreesplitres(tokens, count);
     memset(&addr, 0, sizeof(addr));
     addr.sin_family = AF_INET;
