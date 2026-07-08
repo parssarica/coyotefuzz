@@ -95,3 +95,12 @@ coyotefuzz@coyotefuzz:~$ coyotefuzz -s "String" --seed 10 -n 10 -d 500
 ```
 
 This command shows the outputs with 500 milliseconds (half a second) of delay.
+
+### Showing last output
+
+You can make Coyotefuzz only show the last output. Here is an example:
+```
+coyotefuzz@coyotefuzz:~$ coyotefuzz -s "String" --last -n 10
+```
+
+You might need this when feeding your program with pipe and see crash. To exactly find the input causing the crash, change the number of inputs and use the `--last` option.

@@ -48,6 +48,8 @@ void help(void)
            "every output (Default: No delay)\n");
     printf("    -t / --type                   Sets the type of output "
            "(Default: stdout)\n");
+    printf("    -l / --last                   Shows only the last mutated "
+           "output\n");
     printf("    --help-mutations              Shows available mutations\n");
     printf("    --help-types                  Shows available types\n");
     printf("    --disable-recursive-mutations Disables recursive mutations\n");

@@ -54,6 +54,7 @@ int main(int argc, char *argv[])
         {"output", required_argument, NULL, 'o'},
         {"delay", required_argument, NULL, 'd'},
         {"type", required_argument, NULL, 't'},
+        {"last", no_argument, NULL, 'l'},
         {"help-types", no_argument, NULL, 0},
         {"strip", no_argument, NULL, 0},
         {NULL, 0, NULL, 0}};
@@ -84,6 +85,7 @@ int main(int argc, char *argv[])
     int fd = 0;
     int stdout_fd = fileno(stdout);
     FILE *fptr = NULL;
+    int is_showing_last = 0;
 
     while ((opt = getopt_long(argc, argv, "hVs:n:f:m:o:d:t:", long_options,
                               &option_index)) != -1)
@@ -146,6 +148,9 @@ int main(int argc, char *argv[])
             break;
         case 't':
             type = atoi(optarg);
+            break;
+        case 'l':
+            is_showing_last = 1;
             break;
         case 0:
             if (strcmp(long_options[option_index].name, "help") == 0)
@@ -218,7 +223,17 @@ int main(int argc, char *argv[])
             {
                 allow_big_mutations = 1;
             }
+            else if (strcmp(long_options[option_index].name, "last") == 0)
+            {
+                is_showing_last = 1;
+            }
+            break;
             // long_options[option_index].name -> Long argument name
+        case '?':
+            goto exit;
+        default:
+            help();
+            goto exit;
         }
     }
 
@@ -237,10 +252,9 @@ int main(int argc, char *argv[])
     if (seed == -1)
     {
         seed = time(NULL);
-        srandom(seed);
     }
-    else
-        srandom(seed);
+
+    srandom(seed);
 
     if (mutations == NULL)
     {
@@ -663,6 +677,11 @@ int main(int argc, char *argv[])
         }
         if (!skip_mutation)
         {
+            if (is_showing_last && (j != number - 1))
+            {
+                continue;
+            }
+
             if (type == TYPE_STDOUT)
             {
                 write(stdout_fd, fuzz_string_mutant,
@@ -676,6 +695,7 @@ int main(int argc, char *argv[])
             {
                 send_tcp(fuzz_string_mutant);
             }
+
             if (delay != 0)
             {
                 usleep(delay);
