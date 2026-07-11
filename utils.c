@@ -50,6 +50,8 @@ void help(void)
            "(Default: stdout)\n");
     printf("    -l / --last                   Shows only the last mutated "
            "output\n");
+    printf("    --seperator                   Shows only the last mutated "
+           "output\n");
     printf("    --help-mutations              Shows available mutations\n");
     printf("    --help-types                  Shows available types\n");
     printf("    --disable-recursive-mutations Disables recursive mutations\n");

@@ -55,6 +55,7 @@ int main(int argc, char *argv[])
         {"delay", required_argument, NULL, 'd'},
         {"type", required_argument, NULL, 't'},
         {"last", no_argument, NULL, 'l'},
+        {"seperator", required_argument, NULL, 0},
         {"help-types", no_argument, NULL, 0},
         {"strip", no_argument, NULL, 0},
         {NULL, 0, NULL, 0}};
@@ -63,6 +64,7 @@ int main(int argc, char *argv[])
     fuzz_string_mutant = sdsempty();
     sds mutations_str = sdsempty();
     sds output = sdsempty();
+    sds seperator = sdsempty();
     sds *tokens;
     int seed = -1;
     int number = 1;
@@ -87,7 +89,7 @@ int main(int argc, char *argv[])
     FILE *fptr = NULL;
     int is_showing_last = 0;
 
-    while ((opt = getopt_long(argc, argv, "hVs:n:f:m:o:d:t:", long_options,
+    while ((opt = getopt_long(argc, argv, "hVls:n:f:m:o:d:t:", long_options,
                               &option_index)) != -1)
     {
         switch (opt)
@@ -226,6 +228,10 @@ int main(int argc, char *argv[])
             else if (strcmp(long_options[option_index].name, "last") == 0)
             {
                 is_showing_last = 1;
+            }
+            else if (strcmp(long_options[option_index].name, "seperator") == 0)
+            {
+                seperator = sdscpy(seperator, optarg);
             }
             break;
             // long_options[option_index].name -> Long argument name
@@ -686,14 +692,17 @@ int main(int argc, char *argv[])
             {
                 write(stdout_fd, fuzz_string_mutant,
                       sdslen(fuzz_string_mutant));
+                write(stdout_fd, seperator, sdslen(seperator));
             }
             else if (type == TYPE_FILE)
             {
                 write(fd, fuzz_string_mutant, sdslen(fuzz_string_mutant));
+                write(fd, seperator, sdslen(seperator));
             }
             else if (type == TYPE_TCP)
             {
                 send_tcp(fuzz_string_mutant);
+                send_tcp(seperator);
             }
 
             if (delay != 0)
@@ -717,6 +726,7 @@ exit:
     sdsfree(fuzz_string_mutant);
     sdsfree(mutations_str);
     sdsfree(output);
+    sdsfree(seperator);
     free(char_index);
     free(mutations);
     return 0;

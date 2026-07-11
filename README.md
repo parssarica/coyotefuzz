@@ -3,7 +3,7 @@ Coyotefuzz is a general-purpose fuzzer written in C that is used for finding bug
 
 ## Installation
 Coyotefuzz doesn't require any dependencies, so you can install Coyotefuzz by running these commands in every distro:
-```
+```bash
 git clone https://github.com/parssarica/coyotefuzz.git
 cd coyotefuzz
 make && sudo make install
@@ -104,3 +104,18 @@ coyotefuzz@coyotefuzz:~$ coyotefuzz -s "String" --last -n 10
 ```
 
 You might need this when feeding your program with pipe and see crash. To exactly find the input causing the crash, change the number of inputs and use the `--last` option.
+
+### Setting seperator
+
+You can make Coyotefuzz print a seperator between outputs using `--seperator` flag. Here is an example:
+```
+coyotefuzz@coyotefuzz:~$ coyotefuzz -s "String" --seperator "--SEPERATOR--" -n 10
+String
+--SEPERATOR--Srrinf	--SEPERATOR--String
+--SEPERATOR--ring--SEPERATOR--String
+--SEPERATOR--String
+--SEPERATOR--String
+--SEPERATOR--Stringngngngngng
+--SEPERATOR--String--SEPERATOR--rtSing
+--SEPERATOR--
+```
